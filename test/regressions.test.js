@@ -164,3 +164,18 @@ test('POSIX bracket classes in globs', async () => {
   const tree = { '/w/a1': '', '/w/b2': '', '/w/c ': '' };
   assert.equal((await run('echo [[:alpha:]][[:digit:]]', tree)).stdout, 'a1 b2\n');
 });
+
+test('globstar: ** matches zero or more directories, like bash', async () => {
+  const tree = { '/w/a.txt': '', '/w/sub/c.txt': '', '/w/sub/deep/d.md': '', '/w/.h/x.md': '', '/w/e': { type: 'dir', entries: [] } };
+  const r = await run('shopt -s globstar\necho **\necho sub/**\necho **/\necho **/*.md\necho a**\necho x/**\nshopt -s dotglob\necho **/*.md', tree);
+  assert.equal(r.stdout, 'a.txt e sub sub/c.txt sub/deep sub/deep/d.md\nsub/ sub/c.txt sub/deep sub/deep/d.md\ne/ sub/ sub/deep/\nsub/deep/d.md\na.txt\nx/**\n.h/x.md sub/deep/d.md\n');
+  const off = await run('echo **/*.md', tree);
+  assert.equal(off.stdout, '**/*.md\n');
+});
+
+test('case modification honours its pattern; @A @K @a transforms', async () => {
+  let r = await run('s="a b c"; echo "${s^^[ab]}" "${s^[b]}"; t=HELLO; echo ${t,,[EL]} ${t,}');
+  assert.equal(r.stdout, 'A B c a b c\nHellO hELLO\n');
+  r = await run('v=abc; echo ${v@A} ${v@K} ${v@a}.; declare -i n=3; echo ${n@A}; a=(x); echo ${a@a}');
+  assert.equal(r.stdout, "v='abc' 'abc' .\ndeclare -i n='3'\na\n");
+});

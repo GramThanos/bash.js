@@ -155,11 +155,11 @@ const sh = BashJS.create({
   env: {},                     // initial environment
   now: () => new Date(),       // clock for `date` (deterministic tests)
   timezone: 'UTC',             // timezone for `date`
-  maxLoopIterations: 100000,   // safety guard on loops
-  maxOutputBytes: 16 * 1024 * 1024,
-  maxCallDepth: 200,           // function/subshell recursion guard
+  maxLoopIterations: 1000000,  // safety guard on loops (shell, sed and awk)
+  maxOutputBytes: 16 * 1024 * 1024, // cap on what one exec() writes
+  maxCallDepth: 1000,          // function/subshell recursion guard
   signal: abortSignal,         // AbortSignal to cancel execution
-  strict: false                // throw on unsupported syntax instead of error+exit 2
+  strict: false                // throw on syntax errors and internal errors instead of reporting them
 });
 ```
 
@@ -208,7 +208,7 @@ const result = await BashJS.exec('cat /home/user/file.txt', '/', {
 
 ### `BashJS.version`
 
-String: `'1.0.0'`
+String: `'1.0.1'`
 
 ---
 
@@ -314,7 +314,7 @@ if (r.wrote) console.log('this command modified the filesystem');
 | `cat` | `-n -b -s -E -T -A -v` |
 | `ls` | `-a -A -l -h -1 -R -d -F -p -r -t -S -X -U` |
 | `mkdir` | `-p -v -m` |
-| `rm` | `-r -f -v -d` |
+| `rm` | `-r -f -v -d -i -I` (prompts read their answers from stdin) |
 | `mv` | `-f -n -v -T -t DIR` |
 | `dirname` | multiple args, `-z` |
 | `head` | `-n N`, `-c N`, `-q -v`, legacy `-NUM` |
@@ -324,13 +324,13 @@ if (r.wrote) console.log('this command modified the filesystem');
 | `sort` | `-r -n -g -h -V -M -f -b -d -u -s -c -C -o -t -k` |
 | `uniq` | `-c -d -D -u -i -f N -s N -w N` |
 | `cut` | `-b -c -f` with list syntax, `-d`, `-s`, `--complement` |
-| `grep` | `-E -F -G -P -i -v -w -x -c -l -L -n -h -H -o -q -s -r -R -m -A -B -C -e -f` |
+| `grep` | `-E -F -G -P -i -v -w -x -c -l -L -n -b -h -H -o -q -s -r -R -m -A -B -C -e -f -I -Z` |
 | `rg` | recursive, `.gitignore`/`.ignore` support, `-i -S -v -w -x -F -n -l -c -o -A -B -C -m -g -t/-T` |
-| `find` | `-name -type -size -empty -mtime -maxdepth -print -delete -exec … \;` |
-| `sed` | `-n -e -f -E -i -s -z`, addresses, `s///`, `d p n y///` `b t :` etc. |
-| `awk` | `-F -v -f`, full POSIX awk + gawk extras (`BEGIN/END`, arrays, `getline`, `printf`, redirections) |
-| `diff` | Myers O(ND), `-u/-U -c/-C -q -r -N -i -w -b --label` |
-| `patch` | unified/context/normal, `-pN -R -N --dry-run -o -b -F` |
+| `find` | `-name -type -size -empty -mtime -maxdepth -perm` (octal or symbolic) `-print -printf -delete -exec … \;` |
+| `sed` | `-n -e -f -E -i -s -z`, addresses, `s///` (with `e` flag), `d p n y///` `b t :` `e`, `\xHH \oNNN \dNNN \cX` escapes etc. |
+| `awk` | `-F -v -f`, full POSIX awk + gawk extras (`BEGIN/END`, arrays, `getline`, `printf`, redirections, `IGNORECASE`) |
+| `diff` | Myers O(ND), `-u/-U -c/-C -e -n -D -y -q -r -N -i -w -b -E -B -t -T --label`, line and group formats |
+| `patch` | unified/context/normal/ed, `-pN -R -N --dry-run -o -b -V -F` |
 | `date` | `+FORMAT` (strftime), `-u`, `-d STRING`, `-I`, `-R`, `--rfc-3339`, `-r FILE` |
 | `echo` / `printf` / `cd` | (builtins) |
 
@@ -347,7 +347,9 @@ if (r.wrote) console.log('this command modified the filesystem');
 | redirection to missing dir | `bash: d/f: No such file or directory` | 1 |
 | unsupported feature | `bash: <feature>: not supported by bash.js` | 2 |
 | host callback throws | `<cmd>: <path>: <host message>` | 1 |
-| abort signal | stops between commands | 130 |
+| abort signal | stops between commands and loop iterations | 130 |
+| output limit (`maxOutputBytes`) | `bash: output limit (N bytes) exceeded` | 1 |
+| loop limit inside sed/awk | `bash: sed: loop iteration limit (N) exceeded` | 1 |
 
 Internal JS bugs are caught, reported as `bash.js: internal error: …`, and return exit 70 — `exec()` never rejects unless `strict: true`.
 

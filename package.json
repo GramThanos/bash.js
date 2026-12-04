@@ -1,6 +1,6 @@
 {
   "name": "bash.js",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A dependency-free JavaScript interpreter for bash command lines, run through host-supplied callbacks.",
   "main": "bash.js",
   "files": [

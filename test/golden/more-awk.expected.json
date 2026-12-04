@@ -1,0 +1,2359 @@
+[
+ {
+  "cmd": "awk '{print NF}' mixed.txt",
+  "stdout": "2\n2\n0\n2\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{print $1}' mixed.txt",
+  "stdout": "lead\ntab\n\nlast\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk -F'\\t' '{print NF\":\"$2}' mixed.txt",
+  "stdout": "1:\n3:tab\n0:\n1:\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk -F' ' '{print $2}' mixed.txt",
+  "stdout": "spaces\nsep\n\nline\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk -F'  ' '{print NF}' mixed.txt",
+  "stdout": "4\n1\n0\n1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{FS=\"\"} {print NF}' f.txt",
+  "stdout": "3\n3\n3\n3\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{for(i=1;i<=NF;i++) c[$i]++} END{for(w in c) print w, c[w]}' words.txt | sort",
+  "stdout": "a 1\ncat 2\ndog 1\nthe 2\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{print NR\": \"length()}' mixed.txt",
+  "stdout": "1: 16\n2: 8\n3: 0\n4: 9\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{$1=$1; print}' mixed.txt",
+  "stdout": "lead spaces\ntab sep\n\nlast line\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{$1=$1}1' OFS=, f.txt",
+  "stdout": "a,b\nb,c\nc,d\nd,e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{OFS=\"-\"}{$3=\"X\"; print}' f.txt",
+  "stdout": "a-b-X\nb-c-X\nc-d-X\nd-e-X\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{NF=1; print}' f.txt",
+  "stdout": "a\nb\nc\nd\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{print $(NF-1)}' emp.txt",
+  "stdout": "4.00\n3.75\n4.00\n5.00\n5.50\n4.25\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{print $NF; print $(1+1)}' f.txt",
+  "stdout": "b\nb\nc\nc\nd\nd\ne\ne\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'NR%2==0' emp.txt",
+  "stdout": "Dan 3.75 0\nMark 5.00 20\nSusie 4.25 18\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'NR==1,/Mark/ {print NR}' emp.txt",
+  "stdout": "1\n2\n3\n4\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '/Dan/,/Kathy/' emp.txt",
+  "stdout": "Dan 3.75 0\nKathy 4.00 10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '$2 >= 4.25 && $3 > 0 {n++} END {print n+0}' emp.txt",
+  "stdout": "3\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '$2 == \"4.00\"' emp.txt",
+  "stdout": "Beth 4.00 0\nKathy 4.00 10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '$2 == 4' emp.txt",
+  "stdout": "Beth 4.00 0\nKathy 4.00 10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{s = s (NR>1 ? \",\" : \"\") $1} END {print s}' emp.txt",
+  "stdout": "Beth,Dan,Kathy,Mark,Mary,Susie\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk -F, 'NR>1{t+=$2*$3} END{printf \"%.2f\\n\", t}' csv.txt",
+  "stdout": "12.40\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk -F, '{print $NF}' csv.txt",
+  "stdout": "price\n0.5\n0.25\n1.2\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{printf \"%s %s %s\\n\", \"a\", \"b\"}'",
+  "stdout": "",
+  "stderr": "awk: cmd. line:1: fatal: not enough arguments to satisfy format string\n\t`%s %s %s\n'\n\t       ^ ran out for this one\n",
+  "exitCode": 2,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{printf \"%d%%\\n\", 50}'",
+  "stdout": "50%\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{printf \"%5.1f|%-8.3e|%g|%g|%g\\n\", 3.14159, 31415.9, 0.00001234, 123456789, 100}'",
+  "stdout": "  3.1|3.142e+04|1.234e-05|1.23457e+08|100\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{printf \"%*d|%-*s|\\n\", 5, 42, 4, \"ab\"}'",
+  "stdout": "   42|ab  |\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{printf \"%o %X %#x %#o %+d % d\\n\", 64, 255, 255, 8, 5, 5}'",
+  "stdout": "100 FF 0xff 010 +5  5\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{printf \"%s\\n\", 1e300*1e300; print -1e300*1e300; print log(-1)}'",
+  "stdout": "+inf\n-inf\n-nan\n",
+  "stderr": "awk: cmd. line:1: warning: log: received negative argument -1\n",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{print 0.1+0.2; print 1e6; print 1e7; print 123456789012; print 3.0; print 2^31}'",
+  "stdout": "0.3\n1000000\n10000000\n123456789012\n3\n2147483648\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{x=\"abc\"; print x+0, \"3x\"+0, \"+5\"+0, \".5\"+0, \"0x10\"+0, \"1e2\"+0}'",
+  "stdout": "0 3 5 0.5 0 100\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{print length(12345), length(1/3)}'",
+  "stdout": "5 8\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{print substr(\"hello\", 2), substr(\"hello\", 0), substr(\"hello\", 10), substr(\"hello\", 2, 100), substr(\"hello\", -5, 7)}'",
+  "stdout": "ello hello  ello hello\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{s=\"a-b-c\"; n=split(s, a, \"-\"); print n, a[1] a[2] a[3]; n=split(\"\", b); print n, length(b)}'",
+  "stdout": "3 abc\n0 0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{n=split(\"a1b22c\", a, /[0-9]+/); for(i=1;i<=n;i++) printf \"[%s]\", a[i]; print \"\"}'",
+  "stdout": "[a][b][c]\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{s=\"aaa\"; print gsub(/a/, \"&&\", s), s}'",
+  "stdout": "3 aaaaaa\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{s=\"a.b\"; sub(/\\./, \"\\\\.\", s); print s}'",
+  "stdout": "a\\.b\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{s=\"hello\"; gsub(//, \"-\", s); print s}'",
+  "stdout": "-h-e-l-l-o-\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{s=\"abc\"; gsub(/x*/, \"-\", s); print s}'",
+  "stdout": "-a-b-c-\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{gsub(/[aeiou]/, \"#\"); print}' f.txt",
+  "stdout": "# b\nb c\nc d\nd #\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{sub(/$/, \"!\", $2); print}' f.txt",
+  "stdout": "a b!\nb c!\nc d!\nd e!\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{print index(\"abc\", \"\"), index(\"\", \"a\")}'",
+  "stdout": "1 0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{print toupper(substr(\"word\",1,1)) substr(\"word\",2)}'",
+  "stdout": "Word\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{print match(\"aaa bbb\", /b+/), RSTART, RLENGTH}'",
+  "stdout": "5 5 3\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{if (match(\"foo123\", /[0-9]+/)) print substr(\"foo123\", RSTART, RLENGTH)}'",
+  "stdout": "123\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{a[\"x\"]; if (\"x\" in a) print \"in\"; print length(a)}'",
+  "stdout": "in\n1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{a[1]=1; a[2]=2; delete a; print length(a)}'",
+  "stdout": "0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{a[1,2]=3; for (k in a) { split(k, p, SUBSEP); print p[1], p[2], a[k] } ; if ((1,2) in a) print \"yes\"}'",
+  "stdout": "1 2 3\nyes\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{x[1]=\"b\"; x[2]=\"a\"; x[3]=\"c\"; n=asort(x); for(i=1;i<=n;i++) printf x[i]; print \"\"}'",
+  "stdout": "abc\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{x[\"b\"]=1; x[\"a\"]=2; n=asorti(x, y); for(i=1;i<=n;i++) printf y[i]; print \"\"}'",
+  "stdout": "ab\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'function f(a,  i) { i = a * 2; return i } BEGIN { print f(3), i }'",
+  "stdout": "6 \n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'function g(arr, k) { return (k in arr) } BEGIN { z[\"q\"]=1; print g(z, \"q\"), g(z, \"r\") }'",
+  "stdout": "1 0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'function r(n) { if (n <= 0) return 0; return n + r(n-1) } BEGIN { print r(100) }'",
+  "stdout": "5050\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { getline line < \"f.txt\"; print line; getline line < \"f.txt\"; print line; close(\"f.txt\"); getline line < \"f.txt\"; print line }'",
+  "stdout": "a b\nb c\na b\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { while ((getline l < \"nope\") > 0) n++; print n+0, (getline l < \"nope\") }'",
+  "stdout": "0 -1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ getline x; print $0 \"|\" x }' f.txt",
+  "stdout": "a b|b c\nc d|d e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'NR==1{ while ((getline) > 0) n++; print n, $0 }' f.txt",
+  "stdout": "3 d e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { \"date -u -d @0 +%Y\" | getline y; print y }'",
+  "stdout": "1970\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { cmd = \"sort\"; print \"b\" | cmd; print \"a\" | cmd; close(cmd); print \"done\" }'",
+  "stdout": "a\nb\ndone\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print \"x\" > \"o1.txt\"; print \"y\" >> \"o1.txt\"; close(\"o1.txt\"); while ((getline l < \"o1.txt\") > 0) print \"got\", l }'",
+  "stdout": "got x\ngot y\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "o1.txt": "x\ny\n",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ print > ($1 \".out\") } END { close(\"a.out\"); getline l < \"a.out\"; print l }' f.txt; ls *.out",
+  "stdout": "a b\na.out\nb.out\nc.out\nd.out\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "a.out": "a b\n",
+   "b.out": "b c\n",
+   "c.out": "c d\n",
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "d.out": "d e\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { printf \"a\" > \"/dev/stderr\"; print \"b\" }'",
+  "stdout": "b\n",
+  "stderr": "a",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { r = system(\"exit 3\"); print r }'",
+  "stdout": "3\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { exit } END { print \"end runs\" }'",
+  "stdout": "end runs\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ exit 2 } END { print NR; exit }' f.txt; echo $?",
+  "stdout": "1\n2\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'END { print $0, NF, NR }' nonl.txt",
+  "stdout": "y 1 2\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'END { print NR }' e.txt",
+  "stdout": "0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ print }' e.txt; echo $?",
+  "stdout": "0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { RS = \"\" } { print NR\": \"$0\"|\" }' mixed.txt",
+  "stdout": "1:   lead  spaces  \n\ttab\tsep|\n2: last line|\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { RS = \"\"; FS = \"\\n\" } { print NF }' mixed.txt",
+  "stdout": "2\n1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { RS = \"[0-9]\" } { print \"<\" $0 \">\" }' <<< 'a1b2c'",
+  "stdout": "<a>\n<b>\n<c\n>\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { RS = \"\\n\\n+\" } END { print NR }' mixed.txt",
+  "stdout": "2\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk -v RS=, '{print NR, $0}' <<< 'a,b,c'",
+  "stdout": "1 a\n2 b\n3 c\n\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { ORS = \";\" } { print $1 } END { printf \"\\n\" }' f.txt",
+  "stdout": "a;b;c;d;\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk -v 'x=a\\tb' 'BEGIN { print x }'",
+  "stdout": "a\tb\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk -v n=010 'BEGIN { print n + 0 }'",
+  "stdout": "10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print ARGV[0], ARGC }' a b c",
+  "stdout": "awk 4\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ print FILENAME }' - < f.txt | head -1",
+  "stdout": "-\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { while ((getline l < ARGV[1]) > 0) n++; print n }' f.txt",
+  "stdout": "4\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { x = 5; x += x++ ; print x; y = 2; y ^= 3; print y; z = 7; z %= 4; print z }'",
+  "stdout": "11\n8\n3\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print 1 - -1, 2 - - 2, !0, !1, !\"\", !\"a\", - \"3\" }'",
+  "stdout": "2 4 1 0 1 0 -3\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print 10 % 3, -10 % 3, 10.5 % 3, 2 ** 0.5 }'",
+  "stdout": "1 -1 1.5 1.41421\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print 1 < 2 ? \"y\" : \"n\"; print (\"a\" > \"B\"), (\"10\" < \"9\"), (10 < 9) }'",
+  "stdout": "y\n1 1 0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "echo '10 9' | awk '{ print ($1 < $2), ($1 \"\" < $2 \"\") }'",
+  "stdout": "0 1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { a = \"x\"; a = a a a; print a; print \"a\" > \"/dev/stdout\" }'",
+  "stdout": "xxx\na\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ print $1, $2 }' FS=, csv.txt",
+  "stdout": "name qty\napple 3\npear 10\nfig 7\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '$1 ~ \"^[A-M]\"' emp.txt",
+  "stdout": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ if ($0 ~ /a/ && $0 !~ /c/) print }' f.txt",
+  "stdout": "a b\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { s = \"x\"; s = s \"y\" s; print s }'",
+  "stdout": "xyx\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print length() }' < f.txt",
+  "stdout": "0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ n = n + length } END { print n }' f.txt",
+  "stdout": "12\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print substr(\"abc\", 2, -1) \"|\" }'",
+  "stdout": "|\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { printf(\"%s-%s\\n\", \"p\", \"q\") }'",
+  "stdout": "p-q\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print(1)(2) }'",
+  "stdout": "12\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print > \"/dev/null\"; print \"ok\" }'",
+  "stdout": "ok\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ print $0 }' q.txt",
+  "stdout": "say \"hi\"\nit's\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print \"a\\\"b\", \"c\\\\d\", \"e\\/f\" }'",
+  "stdout": "a\"b c\\d e/f\n",
+  "stderr": "awk: cmd. line:1: warning: escape sequence `\\/' treated as plain `/'\n",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print \"\\101\\x42\" }'",
+  "stdout": "AB\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '/\\// { print }' <<< 'a/b'",
+  "stdout": "a/b\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '$0 ~ /[[:digit:]]/' <<< $'a1\\nbb'",
+  "stdout": "a1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { IGNORECASE = 1 } /BETH/' emp.txt",
+  "stdout": "Beth 4.00 0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { n = split(\"a b  c\", w, \" \"); print n, w[3] }'",
+  "stdout": "3 c\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { n = split(\" a b \", w, / /); print n }'",
+  "stdout": "4\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print substr(\"hello\", 1.5) }'",
+  "stdout": "hello\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { printf \"%.0f %.0f %.0f %.0f\\n\", 0.5, 1.5, 2.5, -0.5 }'",
+  "stdout": "0 2 2 -0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { printf \"%d %d\\n\", \"0x1A\", 1e3 }'",
+  "stdout": "0 1000\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print int(\"12abc\"), int(-0.5), int(\"\") }'",
+  "stdout": "12 0 0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { x; print length(x), x == 0, x == \"\" }'",
+  "stdout": "0 1 1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { CONVFMT = \"%d\"; a[1.5] = 1; for (k in a) print k }'",
+  "stdout": "1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { OFMT = \"%.2f\"; x = 3.14159; print x; print x \"\" }'",
+  "stdout": "3.14\n3.14159\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print 100000000000000000000 }'",
+  "stdout": "100000000000000000000\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print 0.1 * 3, 1/7 }'",
+  "stdout": "0.3 0.142857\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ $5 = \"e\" } 1' f.txt",
+  "stdout": "a b   e\nb c   e\nc d   e\nd e   e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { $0 = \"a b c\"; print NF; $0 = \"\"; print NF }'",
+  "stdout": "3\n0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ $0 = \"x y\"; print $2 }' f.txt",
+  "stdout": "y\ny\ny\ny\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'NF { $2 = \"\"; print NF \":\" $0 }' f.txt",
+  "stdout": "2:a \n2:b \n2:c \n2:d \n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ print; next; print \"never\" }' f.txt",
+  "stdout": "a b\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'FNR == 1 && NR != 1 { print \"--\" } 1' f.txt nonl.txt",
+  "stdout": "a b\nb c\nc d\nd e\n--\nx\ny\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'nextfile_x' f.txt; echo $?",
+  "stdout": "0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'FNR == 2 { nextfile } { print FILENAME, $0 }' f.txt emp.txt",
+  "stdout": "f.txt a b\nemp.txt Beth 4.00 0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { printf \"%s\" }'; echo \" $?\"",
+  "stdout": " 2\n",
+  "stderr": "awk: cmd. line:1: fatal: not enough arguments to satisfy format string\n\t`%s'\n\t ^ ran out for this one\n",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print substr(\"x\") }'; echo $?",
+  "stdout": "1\n",
+  "stderr": "awk: cmd. line:1: BEGIN { print substr(\"x\") }\nawk: cmd. line:1:                         ^ 1 is invalid as number of arguments for substr\n",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print 1' ; echo $?",
+  "stdout": "1\n",
+  "stderr": "awk: cmd. line:1: BEGIN { print 1\nawk: cmd. line:1:                ^ unexpected newline or end of string\n",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ print $-1 }' f.txt; echo $?",
+  "stdout": "2\n",
+  "stderr": "awk: cmd. line:1: (FILENAME=f.txt FNR=1) fatal: attempt to access field -1\n",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { getline < \"f.txt\"; print $2, NR }'",
+  "stdout": "b 0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ print NR, $0 > \"/dev/stdout\" }' nonl.txt",
+  "stdout": "1 x\n2 y\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk -f nope.awk; echo $?",
+  "stdout": "2\n",
+  "stderr": "awk: fatal: cannot open source file `nope.awk' for reading: No such file or directory\n",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { srand(5); a = rand(); srand(5); b = rand(); print (a == b), srand(7) }'",
+  "stdout": "1 5\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print mktime(\"1970 01 02 00 00 00\") >= 0 }'",
+  "stdout": "1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { s = sprintf(\"%x\", 3735928559); print s }'",
+  "stdout": "deadbeef\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print length(\"a\" 1 2) }'",
+  "stdout": "3\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print 2^-1, 2**3, -2^2 }'",
+  "stdout": "0.5 8 -4\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { a = 1; b = a++ + ++a; print a, b }'",
+  "stdout": "3 4\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print \"x\" ~ \"x\", \"x\" ~ /y/ }'",
+  "stdout": "1 0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '/a/ { c++ } /b/ { c += 10 } END { print c }' f.txt",
+  "stdout": "21\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print substr(\"hello\", 2) > \"/dev/stderr\" }' 2>&1",
+  "stdout": "ello\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ printf \"%s%s\", sep, $1; sep = \",\" } END { print \"\" }' f.txt",
+  "stdout": "a,b,c,d\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN{x[\"a\"]=1; x[\"b\"]=2; for(k in x) delete x[k]; print length(x)}'",
+  "stdout": "0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print index(\"foobar\", \"bar\") }'",
+  "stdout": "4\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { while (i++ < 3) printf i; print \"\" }'",
+  "stdout": "123\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { for (;;) { if (++n > 4) break }; print n }'",
+  "stdout": "5\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ print $1 }' f.txt nope.txt; echo $?",
+  "stdout": "a\nb\nc\nd\n2\n",
+  "stderr": "awk: cmd. line:1: fatal: cannot open file `nope.txt' for reading: No such file or directory\n",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '{ print $1 }' nonl.txt FS=: nonl.txt",
+  "stdout": "x\ny\nx\ny\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print -0 }'",
+  "stdout": "0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print 1==1, \"1\"==1, \"a\"==\"a\" }'",
+  "stdout": "1 1 1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk 'BEGIN { print substr(12345, 2, 3) + 1 }'",
+  "stdout": "235\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ },
+ {
+  "cmd": "awk '$3 > 15 { print $1 }' emp.txt | sort -r",
+  "stdout": "Susie\nMary\nMark\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "csv.txt": "name,qty,price\napple,3,0.5\npear,10,0.25\nfig,7,1.2\n",
+   "e.txt": "",
+   "emp.txt": "Beth 4.00 0\nDan 3.75 0\nKathy 4.00 10\nMark 5.00 20\nMary 5.50 22\nSusie 4.25 18\n",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "mixed.txt": "  lead  spaces  \n\ttab\tsep\n\nlast line\n",
+   "nonl.txt": "x\ny",
+   "q.txt": "say \"hi\"\nit's\n",
+   "words.txt": "the cat the dog\na cat\n"
+  }
+ }
+]

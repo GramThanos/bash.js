@@ -1,0 +1,1788 @@
+[
+ {
+  "cmd": "sed -n '/b/=' f.txt",
+  "stdout": "1\n2\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '2{p;p}' f.txt",
+  "stdout": "b c\nb c\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '1~2d' nums.txt",
+  "stdout": "2\n4\n6\n8\n10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '2~3!d' nums.txt",
+  "stdout": "2\n5\n8\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '$!{$!p}' f.txt",
+  "stdout": "a b\nb c\nc d\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '/^#/d;s/ *= */=/' kv.txt",
+  "stdout": "name=alice\nage=30\ncity=paris\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -E 's/^([^=]+)=(.*)$/\\2 <- \\1/' kv.txt",
+  "stdout": "alice <- name\n30 <- age\n# comment\n paris <- city \n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/[0-9]\\+/[&]/g' kv.txt",
+  "stdout": "name=alice\nage=[30]\n# comment\ncity = paris\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -E 's/(a|e)+/_/g' text.txt",
+  "stdout": "Th_ quick brown fox\njumps ov_r th_ l_zy dog.\n\nH_llo World\nh_llo _g_in\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/\\bthe\\b/THE/gI' text.txt",
+  "stdout": "THE quick brown fox\njumps over THE lazy dog.\n\nHello World\nhello again\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/o/0/3' text.txt",
+  "stdout": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n 's/\\(.*\\)\\/\\(.*\\)/\\2/p' paths.txt",
+  "stdout": "bin\ndocs\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's#/#:#g' paths.txt",
+  "stdout": ":usr:local:bin\n:home:user:docs\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/./&&/g' f.txt",
+  "stdout": "aa  bb\nbb  cc\ncc  dd\ndd  ee\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/^/> /' nonl.txt",
+  "stdout": "> x\n> y",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '$!d' nums.txt",
+  "stdout": "10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '3,${p}' nums.txt",
+  "stdout": "3\n4\n5\n6\n7\n8\n9\n10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '/3/,+2d' nums.txt",
+  "stdout": "1\n2\n6\n7\n8\n9\n10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '/3/,~4d' nums.txt",
+  "stdout": "1\n2\n5\n6\n7\n8\n9\n10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '/2/,/1/p' nums.txt",
+  "stdout": "2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '2,/b/d' f.txt",
+  "stdout": "a b\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '0,/b/s//X/' f.txt",
+  "stdout": "a X\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/a/\\\n/' f.txt",
+  "stdout": "\n b\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 'a\\' f.txt",
+  "stdout": "a b\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '2i inserted' f.txt",
+  "stdout": "a b\ninserted\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '2a\\\nline1\\\nline2' f.txt",
+  "stdout": "a b\nb c\nline1\nline2\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '$!a --' f.txt",
+  "stdout": "a b\n--\nb c\n--\nc d\n--\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -e '1{' -e 's/a/A/' -e '}' f.txt",
+  "stdout": "A b\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '1d;$d' nums.txt",
+  "stdout": "2\n3\n4\n5\n6\n7\n8\n9\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n 'N;N;s/\\n/+/gp' nums.txt",
+  "stdout": "1+2+3\n4+5+6\n7+8+9\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 'N;P;D' dup.txt",
+  "stdout": "a\na\nb\nb\nb\nc\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '$!N;/^\\(.*\\)\\n\\1$/!P;D' dup.txt",
+  "stdout": "a\nb\nc\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '1!G;h;$p' nums.txt",
+  "stdout": "10\n9\n8\n7\n6\n5\n4\n3\n2\n1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed = f.txt | sed 'N;s/\\n/ /'",
+  "stdout": "1 a b\n2 b c\n3 c d\n4 d e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 'y/abcde/ABCDE/' f.txt",
+  "stdout": "A B\nB C\nC D\nD E\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '/fox/{n;p}' text.txt",
+  "stdout": "jumps over the lazy dog.\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '/^$/,$d' text.txt",
+  "stdout": "The quick brown fox\njumps over the lazy dog.\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -s '1i --' f.txt nonl.txt",
+  "stdout": "--\na b\nb c\nc d\nd e\n--\nx\ny",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '1e echo hi' f.txt",
+  "stdout": "hi\na b\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '/b/{=;p}' f.txt",
+  "stdout": "1\na b\n2\nb c\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/x/y/w out.txt' nonl.txt; cat out.txt",
+  "stdout": "y\nyy\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "out.txt": "y\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -r 's/(b) (c)/\\2\\1/' f.txt",
+  "stdout": "a b\ncb\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/[[:space:]]/_/g' text.txt",
+  "stdout": "The_quick_brown_fox\njumps_over_the_lazy_dog.\n\nHello_World\nhello_again\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/\\s\\+/ /g;s/\\S\\+$/<&>/' text.txt",
+  "stdout": "The quick brown <fox>\njumps over the lazy <dog.>\n\nHello <World>\nhello <again>\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/\\(a\\)\\|\\(b\\)/[\\1\\2]/g' f.txt",
+  "stdout": "[a] [b]\n[b] c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -E 's/(x)?y/[\\1]/' nonl.txt",
+  "stdout": "x\n[]",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/a/b/;s//c/' f.txt",
+  "stdout": "b b\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '/a/,/c/{/b/p}' f.txt",
+  "stdout": "a b\nb c\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 'c\\new' nonl.txt",
+  "stdout": "new\nnew\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '$!{N};s/\\n/-/' nonl.txt",
+  "stdout": "x-y",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n 'l' nonl.txt",
+  "stdout": "x$\ny$\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "printf 'a\\0b\\n' | sed -n l",
+  "stdout": "a\\000b$\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/e/E/2g' text.txt",
+  "stdout": "The quick brown fox\njumps over thE lazy dog.\n\nHello World\nhello again\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 2q nums.txt; echo $?",
+  "stdout": "1\n2\n0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '3q5' nums.txt; echo $?",
+  "stdout": "1\n2\n3\n5\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '/x/q1' nonl.txt; echo $?",
+  "stdout": "1\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/a/b/' e.txt; echo $?",
+  "stdout": "0\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -i '' f.txt; cat f.txt",
+  "stdout": "a b\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -i -e '$a end' nonl.txt; cat nonl.txt",
+  "stdout": "x\ny\nend\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny\nend\n",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -i 's/a/A/' f.txt nums.txt; head -1 f.txt",
+  "stdout": "A b\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "A b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n -e '/a/p' -e '/d/p' f.txt",
+  "stdout": "a b\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '/a/I,/C/Id' f.txt",
+  "stdout": "c d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/A/X/I' f.txt",
+  "stdout": "X b\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/\\(b\\) \\(c\\)/\\U\\2\\E-\\1/' f.txt",
+  "stdout": "a b\nC-b\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -E 's/(\\w+) (\\w+)/\\u\\1 \\l\\U\\2/' text.txt",
+  "stdout": "The QUICK brown fox\nJumps OVER the lazy dog.\n\nHello WORLD\nHello AGAIN\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/./\\x41/' f.txt",
+  "stdout": "A b\nA c\nA d\nA e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/a/\\t|/' f.txt",
+  "stdout": "\t| b\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/b/\\o101/' f.txt",
+  "stdout": "a A\nA c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/\\x62/B/' f.txt",
+  "stdout": "a B\nB c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '$=' e.txt nums.txt",
+  "stdout": "10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 10q nonl.txt",
+  "stdout": "x\ny",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '/a/{s//X/;b};s/$/!/' f.txt",
+  "stdout": "X b\nb c!\nc d!\nd e!\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '/c/{g;p};h' f.txt",
+  "stdout": "a b\na b\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 'H;$!d;x;s/\\n/,/g' f.txt",
+  "stdout": ",a b,b c,c d,d e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '1!{x;G}' f.txt",
+  "stdout": "a b\n\nb c\nb c\nc d\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed --quiet 2p f.txt",
+  "stdout": "b c\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n --regexp-extended 's/(a)/<\\1>/p' f.txt",
+  "stdout": "<a> b\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/a/b' f.txt; echo $?",
+  "stdout": "1\n",
+  "stderr": "sed: -e expression #1, char 5: unterminated `s' command\n",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/a/b/q' f.txt; echo $?",
+  "stdout": "1\n",
+  "stderr": "sed: -e expression #1, char 7: unknown option to `s'\n",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 'k' f.txt; echo $?",
+  "stdout": "1\n",
+  "stderr": "sed: -e expression #1, char 1: unknown command: `k'\n",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '/a/' f.txt; echo $?",
+  "stdout": "1\n",
+  "stderr": "sed: -e expression #1, char 3: missing command\n",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '}' f.txt; echo $?",
+  "stdout": "1\n",
+  "stderr": "sed: -e expression #1, char 1: unexpected `}'\n",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -e 'a\\' -e 'foo' f.txt",
+  "stdout": "a b\nfoo\nb c\nfoo\nc d\nfoo\nd e\nfoo\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 'y/abc/xy/' f.txt; echo $?",
+  "stdout": "1\n",
+  "stderr": "sed: -e expression #1, char 9: strings for `y' command are different lengths\n",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 3,1p nums.txt | head -4",
+  "stdout": "1\n2\n3\n3\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n '\\,/home,p' paths.txt",
+  "stdout": "/home/user/docs\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's,/,|,2' paths.txt",
+  "stdout": "/usr|local/bin\n/home|user/docs\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -E 's/[[:alpha:]]{3,}/(&)/g' text.txt",
+  "stdout": "(The) (quick) (brown) (fox)\n(jumps) (over) (the) (lazy) (dog).\n\n(Hello) (World)\n(hello) (again)\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -E 's/o{2}/00/' text.txt",
+  "stdout": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/o\\{1,\\}/0/g' text.txt",
+  "stdout": "The quick br0wn f0x\njumps 0ver the lazy d0g.\n\nHell0 W0rld\nhell0 again\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -E 's/^(.)(.*)(.)$/\\3\\2\\1/' f.txt",
+  "stdout": "b a\nc b\nd c\ne d\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -z 's/^/[/' nonl.txt",
+  "stdout": "[x\ny",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 'n;n;s/$/ <-/' nums.txt",
+  "stdout": "1\n2\n3 <-\n4\n5\n6 <-\n7\n8\n9 <-\n10\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "echo abc | sed 's/b*/X/2'",
+  "stdout": "aXc\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "echo aaa | sed 's/a*/X/g'",
+  "stdout": "X\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "echo abc | sed -E 's/()/X/g'",
+  "stdout": "XaXbXcX\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "echo 'a.b.c' | sed 's/\\./\\n/2'",
+  "stdout": "a.b\nc\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "echo hello | sed 's/l/L/2;s/L/[&]/'",
+  "stdout": "hel[L]o\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "echo 'foo123bar' | sed -E 's/[0-9]+/(&)/; s/[a-z]+$/{&}/'",
+  "stdout": "foo(123){bar}\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '2e echo X; echo Y' f.txt",
+  "stdout": "a b\nX\nY\nb c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 'e' cmds.txt",
+  "stdout": "one\ntwo\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed -n 'e\np' cmds.txt",
+  "stdout": "one\ntwo\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed 's/.*/echo [&]/e' f.txt",
+  "stdout": "[a b]\n[b c]\n[c d]\n[d e]\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '/b c/s/^/echo found: /e' f.txt",
+  "stdout": "a b\nfound: b c\nc d\nd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ },
+ {
+  "cmd": "sed '$e printf end' f.txt",
+  "stdout": "a b\nb c\nc d\nendd e\n",
+  "stderr": "",
+  "exitCode": 0,
+  "tree": {
+   "cmds.txt": "echo one\necho two\n",
+   "dup.txt": "a\na\nb\nb\nb\nc\n",
+   "e.txt": "",
+   "f.txt": "a b\nb c\nc d\nd e\n",
+   "kv.txt": "name=alice\nage=30\n# comment\ncity = paris\n",
+   "nonl.txt": "x\ny",
+   "nums.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+   "paths.txt": "/usr/local/bin\n/home/user/docs\n",
+   "text.txt": "The quick brown fox\njumps over the lazy dog.\n\nHello World\nhello again\n"
+  }
+ }
+]

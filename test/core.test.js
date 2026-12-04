@@ -339,10 +339,14 @@ test('arithmetic base#digits supports Bash digit ordering through base 64', asyn
 
 test('arithmetic base#digits validates bases and digits', async () => {
   const shell = BashJS.create(callbacks());
-  for (const literal of ['1#0', '65#0', '2#2', '36#@', '63#_', '64#?', '10#']) {
+  // Messages as GNU bash 5 words them.
+  const reasons = { '1#0': 'invalid arithmetic base', '65#0': 'invalid arithmetic base', '2#2': 'value too great for base',
+    '36#@': 'value too great for base', '63#_': 'value too great for base', '64#?': 'invalid integer constant', '10#': 'invalid integer constant' };
+  for (const literal of Object.keys(reasons)) {
     const r = await shell.exec(`echo $(( ${literal} ))`);
     assert.equal(r.exitCode, 1, literal);
-    assert.match(r.stderr, /syntax error/, literal);
+    const constant = literal.replace('?', '');
+    assert.equal(r.stderr, `bash: ${constant}: ${reasons[literal]} (error token is "${constant}")\n`, literal);
   }
 });
 
@@ -352,11 +356,12 @@ test('arithmetic expansion nests and reports division by zero without evaluating
   assert.equal(r.stdout, '7\n');
   r = await shell.exec('echo $((1 / 0))');
   assert.equal(r.exitCode, 1);
-  assert.equal(r.stdout, '\n');
+  // bash does not run a command whose arithmetic expansion fails.
+  assert.equal(r.stdout, '');
   assert.match(r.stderr, /division by 0/);
   r = await shell.exec('echo $((1+))');
   assert.equal(r.exitCode, 1);
-  assert.equal(r.stdout, '\n');
+  assert.equal(r.stdout, '');
   assert.match(r.stderr, /syntax error/);
   r = await shell.exec('echo $((globalThis.process.exit()))');
   assert.equal(r.exitCode, 1);
@@ -378,7 +383,7 @@ test('negative arithmetic exponent has an arithmetic error and status 1', async 
   const shell = BashJS.create(callbacks());
   const r = await shell.exec('echo $((2**-1))');
   assert.equal(r.exitCode, 1);
-  assert.match(r.stderr, /negative exponent/);
+  assert.equal(r.stderr, 'bash: 2**-1: exponent less than 0 (error token is "1")\n');
   assert.doesNotMatch(r.stderr, /syntax error/);
 });
 
@@ -398,9 +403,32 @@ test('arithmetic logical and conditional operators skip unevaluated branches', a
 
 test('failed arithmetic expansion does not override a later successful command status', async () => {
   const shell = BashJS.create(callbacks());
-  const r = await shell.exec('echo $((1/0)); true');
+  const r = await shell.exec('echo $((1/0))\ntrue');
   assert.equal(r.exitCode, 0);
   assert.match(r.stderr, /division by 0/);
+});
+
+test('failed arithmetic expansion abandons the rest of the source line, like bash', async () => {
+  const shell = BashJS.create(callbacks());
+  let r = await shell.exec('echo a; echo $((1/0)); echo b\necho c $?');
+  assert.equal(r.stdout, 'a\nc 1\n');
+  r = await shell.exec('for i in 1 2; do echo $((i/0)); done; echo same\necho next');
+  assert.equal(r.stdout, 'next\n');
+  r = await shell.exec('y=$((1/0)) && echo and || echo or\necho $?');
+  assert.equal(r.stdout, '1\n');
+  // A subshell, pipeline stage or command substitution only ends itself.
+  r = await shell.exec('(echo $((1/0)); echo in); echo out $?');
+  assert.equal(r.stdout, 'out 1\n');
+  r = await shell.exec('echo $((1/0)) | cat; echo next $?');
+  assert.equal(r.stdout, 'next 0\n');
+  r = await shell.exec('x=$(echo $((1/0)); echo in); echo "[$x] $?"');
+  assert.equal(r.stdout, '[] 1\n');
+  // (( )) is a command: it fails without abandoning the line.
+  r = await shell.exec('((1/0)); echo after $?');
+  assert.equal(r.stdout, 'after 1\n');
+  // A function called from a later line abandons that line.
+  r = await shell.exec('f() { echo $((1/0)); echo in; }\nf; echo after\necho $?');
+  assert.equal(r.stdout, '1\n');
 });
 
 test('command substitutions capture output, nest, strip newlines and isolate state', async () => {

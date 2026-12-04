@@ -7,7 +7,12 @@ const BashJS = require('../bash.js');
 const SUITES = [
   { name: 'golden', tree: require('./golden/cases').TREE, expected: require('./golden/expected.json') },
   { name: 'engines', tree: require('./golden/engines').TREE, expected: require('./golden/engines.expected.json') },
-  { name: 'shell', tree: require('./golden/shell').TREE, expected: require('./golden/shell.expected.json') }
+  { name: 'shell', tree: require('./golden/shell').TREE, expected: require('./golden/shell.expected.json') },
+  { name: 'more-shell', tree: require('./golden/more-shell').TREE, expected: require('./golden/more-shell.expected.json') },
+  { name: 'more-sed', tree: require('./golden/more-sed').TREE, expected: require('./golden/more-sed.expected.json') },
+  { name: 'more-awk', tree: require('./golden/more-awk').TREE, expected: require('./golden/more-awk.expected.json') },
+  { name: 'more-search', tree: require('./golden/more-search').TREE, expected: require('./golden/more-search.expected.json') },
+  { name: 'more-diff', tree: require('./golden/more-diff').TREE, expected: require('./golden/more-diff.expected.json') }
 ];
 
 const ROOT = '/w';

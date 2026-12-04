@@ -1,5 +1,5 @@
 /*!
- * bash.js 1.0.0 - https://github.com/GramThanos/bash.js
+ * bash.js 1.0.1 - https://github.com/GramThanos/bash.js
  * Copyright (c) 2026 Grammatopoulos Athanasios Vasileios
  * SPDX-License-Identifier: MIT
  */
@@ -11,7 +11,7 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
 
   function normalizePath(path) {
     var input = String(path || '/');
@@ -533,11 +533,16 @@
       while (true) {
         while (tok().type === 'NEWLINE' || isOp(';')) p++;
         if (atListEnd(terms)) break;
-        var node = parseAndOr(), sep = ';';
-        if (isOp(';') || isOp('&')) sep = ts[p++].value;
-        else if (tok().type === 'NEWLINE') p++;
+        var node = parseAndOr(), sep = ';', eol;
+        if (isOp(';') || isOp('&')) { sep = ts[p++].value; eol = tok().type === 'NEWLINE' || tok().type === 'EOF'; }
+        else if (tok().type === 'NEWLINE') { p++; eol = true; }
         else if (!atListEnd(terms)) fail();
-        items.push({ node: node, sep: sep });
+        else eol = tok().type === 'EOF';
+        var item = { node: node, sep: sep };
+        // Marks the last command of a source line: an arithmetic expansion
+        // error abandons the rest of the line, as bash does.
+        if (eol) item.eol = true;
+        items.push(item);
       }
       return { type: 'List', items: items };
     }
@@ -794,11 +799,26 @@
     function rightAssociative(op) { return op === '**' || (op.charAt(op.length - 1) === '=' && ['==', '!=', '<=', '>='].indexOf(op) < 0); }
     function peek() { return tokens[at]; }
     function take() { return tokens[at++]; }
+    // bash's error reports name the expression and an "error token": the text
+    // from the token being looked at (the last real one at the end).
+    function tokenText(tok) {
+      if (tok && tok.type === 'eof') tok = tokens.length > 1 ? tokens[tokens.length - 2] : null;
+      return tok ? source.slice(tok.start) : '';
+    }
+    function fail(reason, token, Kind) {
+      var e = new (Kind || SyntaxError)(reason);
+      e.arith = { expr: source, reason: reason, token: token };
+      throw e;
+    }
+        // bash names the expression up to the end of the bad constant.
+    var constantEnd = null;
+    function badConstant(reason, raw) { var e = new SyntaxError(reason); e.arith = { expr: constantEnd == null ? raw : source.slice(0, constantEnd).trim(), reason: reason, token: raw }; throw e; }
     function num(raw) {
       var n;
       if (raw.indexOf('#') >= 0) {
         var p = raw.split('#'), base = Number(p[0]);
-        if (p.length !== 2 || !/^\d+$/.test(p[0]) || base < 2 || base > 64 || !p[1]) throw new SyntaxError('invalid base');
+        if (p.length !== 2 || !/^\d+$/.test(p[0]) || base < 2 || base > 64) badConstant('invalid arithmetic base', raw);
+        if (!p[1]) badConstant('invalid integer constant', raw);
         n = 0n;
         for (var c of p[1]) {
           var code = c.charCodeAt(0), d;
@@ -807,14 +827,14 @@
           else if (code >= 65 && code <= 90) d = base <= 36 ? code - 55 : code - 29;
           else if (c === '@') d = 62;
           else if (c === '_') d = 63;
-          else throw new SyntaxError('invalid integer');
-          if (d >= base) throw new SyntaxError('invalid integer');
+          else badConstant('invalid integer constant', raw);
+          if (d >= base) badConstant('value too great for base', raw);
           n = n * BigInt(base) + BigInt(d);
         }
         return n;
       }
       if (/^0[xX]/.test(raw)) return BigInt(raw);
-      if (raw.length > 1 && raw[0] === '0') return BigInt('0o' + raw.slice(1));
+      if (raw.length > 1 && raw[0] === '0') { if (/[89]/.test(raw)) badConstant('value too great for base', raw); return BigInt('0o' + raw.slice(1)); }
       return BigInt(raw);
     }
      var originalEnv = env, workingEnv = Object.assign({}, env), evaluating = true;
@@ -825,24 +845,30 @@
     var ops = Object.keys(prec).concat(['++','--','!','~','(',')',':']).sort((a,b)=>b.length-a.length);
     // Re-tokenize operators longest-first (including pairs).
     at=0;
-     while(pos<source.length) { var ch=source[pos]; if(/\s/.test(ch)){pos++;continue;} var mm=source.slice(pos).match(/^(0[xX][0-9a-fA-F]+|[0-9]+(?:#[0-9a-zA-Z@_]+)?|\$?[A-Za-z_][A-Za-z0-9_]*)/); if(mm){tokens.push({type:/^[0-9]/.test(mm[0])?'num':'id',value:mm[0].replace(/^\$/,'')});pos+=mm[0].length;continue;} var op=ops.find(x=>source.slice(pos,pos+x.length)===x); if(!op) throw new SyntaxError('invalid arithmetic syntax'); tokens.push({type:'op',value:op});pos+=op.length; }
-    tokens.push({type:'eof'}); at=0;
+     while(pos<source.length) { var ch=source[pos]; if(/\s/.test(ch)){pos++;continue;} var mm=source.slice(pos).match(/^(0[xX][0-9a-fA-F]+|[0-9]+(?:#[0-9a-zA-Z@_]*)?|\$?[A-Za-z_][A-Za-z0-9_]*)/); if(mm){tokens.push({type:/^[0-9]/.test(mm[0])?'num':'id',value:mm[0].replace(/^\$/,''),start:pos});pos+=mm[0].length;continue;} var op=ops.find(x=>source.slice(pos,pos+x.length)===x); if(!op) fail('arithmetic syntax error: invalid arithmetic operator', source.slice(pos)); tokens.push({type:'op',value:op,start:pos});pos+=op.length; }
+    tokens.push({type:'eof',start:source.length}); at=0;
     function expression(min) {
       var t=take(), left, name;
-      if(t.type==='num') left={v:num(t.value)};
+      if(t.type==='num') { constantEnd=t.start+t.value.length; left={v:num(t.value)}; constantEnd=null; }
       else if(t.type==='id') { name=t.value; left={v:value(name),name:name}; }
-      else if(t.value==='(') { left=expression(1); if(take().value!==')') throw new SyntaxError('missing )'); }
+      else if(t.value==='(') { left=expression(1); if(peek().value!==')') fail("missing `)'", tokenText(peek())); take(); }
        else if(['+','-','!','~','++','--'].includes(t.value)) { left=expression(16); var un=t.value; if(un==='++'||un==='--'){if(evaluating&&!left.name) throw new SyntaxError('invalid lvalue'); if(evaluating){left.v+=un==='++'?1n:-1n;env[left.name]=String(left.v);}} else left={v:!evaluating?0n:un==='+'?left.v:un==='-'?-left.v:un==='!'?(left.v?0n:1n):~left.v}; }
-      else throw new SyntaxError('invalid arithmetic syntax');
+      else fail('arithmetic syntax error: operand expected', tokenText(t));
        if(peek().value==='++'||peek().value==='--'){var post=take().value;if(evaluating&&!left.name)throw new SyntaxError('invalid lvalue');var old=left.v;if(evaluating)env[left.name]=String(old+(post==='++'?1n:-1n));left={v:old};}
-       while(true){var op=peek().value, p=prec[op];if(!p||p<min)break;take();if(op==='?'){var chooseYes=!!left.v, wasEvaluating=evaluating;evaluating=wasEvaluating&&chooseYes;var yes=expression(1);if(take().value!==':')throw new SyntaxError('missing :');evaluating=wasEvaluating&&!chooseYes;var no=expression(p);evaluating=wasEvaluating;left={v:chooseYes?yes.v:no.v};continue;} var wasEval=evaluating;if(op==='&&'&&!left.v||op==='||'&&left.v)evaluating=false;var right=expression(p+(rightAssociative(op)?0:1));evaluating=wasEval; var a=left.v,b=right.v,z;
-         if(!evaluating)z=0n; else if(op===',')z=b; else if(op==='='){if(!left.name)throw new SyntaxError('invalid lvalue');env[left.name]=String(b);z=b;}
-         else if(op.endsWith('=')&&op!=='=='&&op!=='!='&&op!=='<='&&op!=='>='){if(!left.name)throw new SyntaxError('invalid lvalue');var basic=op.slice(0,-1);z=calculate(basic,a,b);env[left.name]=String(z);}
+       while(true){var op=peek().value, p=prec[op];if(!p||p<min)break;take();if(op==='?'){var chooseYes=!!left.v, wasEvaluating=evaluating;evaluating=wasEvaluating&&chooseYes;var yes=expression(1);if(peek().value!==':')fail("`:' expected for conditional expression", tokenText(peek()));take();evaluating=wasEvaluating&&!chooseYes;var no=expression(p);evaluating=wasEvaluating;left={v:chooseYes?yes.v:no.v};continue;} var wasEval=evaluating;if(op==='&&'&&!left.v||op==='||'&&left.v)evaluating=false;var operandTok=peek(), right=expression(p+(rightAssociative(op)?0:1));evaluating=wasEval; var a=left.v,b=right.v,z;
+         try {
+         if(!evaluating)z=0n; else if(op===',')z=b; else if(op==='='){if(!left.name)fail('attempted assignment to non-variable', source.slice(operandTok.start-1));env[left.name]=String(b);z=b;}
+         else if(op.endsWith('=')&&op!=='=='&&op!=='!='&&op!=='<='&&op!=='>='){if(!left.name)fail('attempted assignment to non-variable', source.slice(operandTok.start-op.length));var basic=op.slice(0,-1);z=calculate(basic,a,b);env[left.name]=String(z);}
          else z=calculate(op,a,b);left=op===','?{v:z,name:right.name}: {v:z};
+         } catch (ce) {
+           // Division reports the divisor's text; other errors the lookahead.
+           if (!ce.arith && !(ce instanceof SyntaxError)) ce.arith = { expr: source, reason: ce.message, token: ce.message === 'division by 0' ? source.slice(operandTok.start) : tokenText(peek()) };
+           throw ce;
+         }
       } return left;
     }
-      function calculate(op,a,b){switch(op){case '+':return a+b;case '-':return a-b;case '*':return a*b;case '/':if(!b)throw new Error('division by 0');return a/b;case '%':if(!b)throw new Error('division by 0');return a%b;case '**':if(b<0n)throw new Error('negative exponent');return a**b;case '<<':return a<<b;case '>>':return a>>b;case '<':return a<b?1n:0n;case '<=':return a<=b?1n:0n;case '>':return a>b?1n:0n;case '>=':return a>=b?1n:0n;case '==':return a===b?1n:0n;case '!=':return a!==b?1n:0n;case '&':return a&b;case '|':return a|b;case '^':return a^b;case '&&':return a&&b?1n:0n;case '||':return a||b?1n:0n;}}
-     var result=expression(1);if(peek().type!=='eof')throw new SyntaxError('unexpected token'); Object.keys(workingEnv).forEach(function(k){ originalEnv[k]=workingEnv[k]; }); env=originalEnv; return String(result.v);
+      function calculate(op,a,b){switch(op){case '+':return a+b;case '-':return a-b;case '*':return a*b;case '/':if(!b)throw new Error('division by 0');return a/b;case '%':if(!b)throw new Error('division by 0');return a%b;case '**':if(b<0n)throw new Error('exponent less than 0');return a**b;case '<<':return a<<b;case '>>':return a>>b;case '<':return a<b?1n:0n;case '<=':return a<=b?1n:0n;case '>':return a>b?1n:0n;case '>=':return a>=b?1n:0n;case '==':return a===b?1n:0n;case '!=':return a!==b?1n:0n;case '&':return a&b;case '|':return a|b;case '^':return a^b;case '&&':return a&&b?1n:0n;case '||':return a||b?1n:0n;}}
+     var result=expression(1);if(peek().type!=='eof')fail('arithmetic syntax error in expression', tokenText(peek())); Object.keys(workingEnv).forEach(function(k){ originalEnv[k]=workingEnv[k]; }); env=originalEnv; return String(result.v);
   }
   // Implements the field-splitting stage (pathname expansion is not yet
   // implemented). IFS whitespace collapses; other IFS chars delimit fields.
@@ -899,7 +925,7 @@
   // Returns null when the pattern has no unquoted glob characters, [] when it
   // has no matches, or the sorted matches. Matches keep the pattern's own
   // spelling of literal components (`./`, `../`, `//`), as bash does.
-  // options: { dotglob, nocase } (shopt dotglob / nocaseglob).
+  // options: { dotglob, nocase, globstar } (the shopt options of those names).
   async function expandGlob(pattern, vfs, cwd, options) {
     options = options || {};
     if (!/[?*[]/.test(pattern)) return null;
@@ -907,9 +933,37 @@
     var parts = pattern.split('/').filter(Boolean);
     var paths = [{ abs: absolute ? '/' : cwd, shown: absolute ? '/' : '' }];
     function join(shown, name) { return shown === '' ? name : shown.charAt(shown.length - 1) === '/' ? shown + name : shown + '/' + name; }
+    // globstar: a whole `**` component matches zero or more directories
+    // (and, as the last component, every file below as well).
+    async function descend(start, withFiles, out) {
+      var entries;
+      try { entries = await vfs.readDir(start.abs); } catch (_) { return; }
+      entries = entries.slice().sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+      for (var e = 0; e < entries.length; e++) {
+        var name = entries[e].name;
+        if (name === '.' || name === '..' || (name.charAt(0) === '.' && !options.dotglob)) continue;
+        var abs = resolvePath(start.abs, name), isDir = entries[e].type ? entries[e].type === 'dir' : await vfs.isDir(abs);
+        var found = { abs: abs, shown: join(start.shown, name) };
+        if (isDir || withFiles) out.push(found);
+        if (isDir) await descend(found, withFiles, out);
+      }
+    }
     for (var i = 0; i < parts.length; i++) {
       var component = parts[i], magic = /[*?[]/.test(component), next = [];
       var mustBeDir = i < parts.length - 1 || trailingSlash;
+      if (options.globstar && component === '**') {
+        var last = i === parts.length - 1;
+        for (var g = 0; g < paths.length; g++) {
+          var base = paths[g];
+          // Zero directories: the base itself (shown as `dir/` when it ends the pattern).
+          if (!last) next.push(base);
+          else if (base.shown !== '') next.push({ abs: base.abs, shown: trailingSlash || /\/$/.test(base.shown) ? base.shown : base.shown + '/' });
+          await descend(base, last && !trailingSlash, next);
+        }
+        paths = next;
+        if (!paths.length) return [];
+        continue;
+      }
       for (var p = 0; p < paths.length; p++) {
         if (!magic) {
           var literal = unmarkGlob(component), direct = resolvePath(paths[p].abs, literal);
@@ -950,13 +1004,23 @@
     var shell = newShellState(config._shell, config);
     var markers = config._markers || null;
     var out = '', err = '';
-    var stdout = function (s) { s = String(s); out += s; if (s && typeof config.stdout === 'function') config.stdout(s); };
-    var stderr = function (s) { err += String(s); if (typeof config.stderr === 'function') { try { config.stderr(String(s)); } catch (_) {} } };
+    // maxOutputBytes caps what one exec() writes to stdout and stderr.
+    var maxOutputBytes = config.maxOutputBytes > 0 ? config.maxOutputBytes : 16 * 1024 * 1024, written = 0, limitHit = false;
+    function account(s) {
+      if (config._shell || limitHit) return;
+      written += s.length;
+      if (written > maxOutputBytes) { limitHit = true; throw new LimitError('output limit (' + maxOutputBytes + ' bytes) exceeded'); }
+    }
+    var stdout = function (s) { s = String(s); account(s); out += s; if (s && typeof config.stdout === 'function') config.stdout(s); };
+    var stderr = function (s) { account(String(s)); err += String(s); if (typeof config.stderr === 'function') { try { config.stderr(String(s)); } catch (_) {} } };
     return {
       exec: async function (command, options) {
         options = options || {};
         out = '';
         err = '';
+        written = 0; limitHit = false;
+        var abortSignal = options.signal || config.signal || null;
+        function checkAborted() { if (abortSignal && abortSignal.aborted) throw new AbortedError(); }
         if (!sharedVfs) { vfs.clearCache(); vfs.resetAccess(); }
         // Replace command substitutions with opaque characters before lexing.  A
         // separate session gives substitutions their own shell variables/cwd,
@@ -967,7 +1031,6 @@
         // argument; fed to its command when the command that received it ends.
         var processInputs = new Map();
         var nextProcessFd = 10;
-        var commandArithmeticFailed = false;
         var originalCommand = String(command);
         // Substitution markers and their tables belong to the session (and are
         // shared with child sessions): function bodies parsed in one exec()
@@ -1179,6 +1242,14 @@
               substitutions[substitutions.length - 1 + ':arithmetic'] = arithmeticBody;
               result += commandMarker(substitutions.length - 1);
               i = aj; continue;
+            } else if (source.slice(i, i + 2) === '$[' && quote !== "'" && !heredocEscaped && legacyArithmeticEnd(source, i) > 0) {
+              // $[expr]: the obsolete spelling of $((expr)).
+              var legacyEnd = legacyArithmeticEnd(source, i);
+              var legacyBody = await substitute(source.slice(i + 2, legacyEnd - 1));
+              substitutions.push(null);
+              substitutions[substitutions.length - 1 + ':arithmetic'] = legacyBody;
+              result += commandMarker(substitutions.length - 1);
+              i = legacyEnd; continue;
             } else if (source.slice(i, i + 2) === '$(' && quote !== "'" && !heredocEscaped) {
               var depth = 1, q = null, j = i + 2;
               for (; j < source.length; j++) {
@@ -1242,10 +1313,10 @@
               try { output = arithmetic(unmarkGlob(String(expand(await resolveSubstitutions(arithmeticSource), { braces: false, tilde: false }))), env); }
               catch (e) {
                 if (e instanceof FatalShellError) throw e;
-                commandArithmeticFailed = true;
-                var arithmeticBody = arithmeticSource;
-                stderr('bash: ' + arithmeticBody + ': ' + (['division by 0', 'negative exponent', 'expression recursion level exceeded'].indexOf(e.message) >= 0 ? e.message : 'syntax error') + '\n');
-                output = '';
+                // bash does not run the command: it abandons the rest of the
+                // line (or the whole subshell) with status 1.
+                stderr('bash: ' + arithMessage(e, arithmeticSource) + '\n');
+                throw new ArithmeticAbort();
               }
               result += String(output);
               last = re.lastIndex;
@@ -1367,6 +1438,11 @@
            return new RegExp('^(?:' + patternSource(pattern) + ')$', shell.shopt.nocasematch ? 'i' : '').test(value);
          }
          function quoteForQ(v) { return "'" + String(v).replace(/'/g, "'\\''") + "'"; }
+         // The ${v@a} attribute letters bash.js tracks for a variable.
+         function attributeFlags(name) {
+           var arr = shell.arrays.get(name);
+           return (arr ? (arr.assoc ? 'A' : 'a') : '') + (shell.integers.has(name) ? 'i' : '') + (shell.readonly.has(name) ? 'r' : '');
+         }
          // Applies a ${...} operator to one value.
          function applyParamOp(name, val, op, isSet) {
            if (!op) { if (!isSet) unbound(name); return val == null ? '' : val; }
@@ -1419,9 +1495,15 @@
              return val.replace(rx, function () { return repl; });
            }
            if (c0 === '^' || c0 === ',') {
-             var all = c1 === c0, upper = c0 === '^';
-             if (all) return upper ? val.toUpperCase() : val.toLowerCase();
-             return (upper ? val.charAt(0).toUpperCase() : val.charAt(0).toLowerCase()) + val.slice(1);
+             // ${v^pat} ${v^^pat} ${v,pat} ${v,,pat}: only characters matching
+             // the (single-character) pattern change; no pattern matches any.
+             var all = c1 === c0, upper = c0 === '^', casePat = op.slice(all ? 2 : 1);
+             var caseRe = casePat ? new RegExp('^(?:' + patternSource(expandDefault(casePat)) + ')$') : null;
+             var chars = Array.from(val);
+             for (var ci = 0; ci < (all ? chars.length : Math.min(1, chars.length)); ci++) {
+               if (!caseRe || caseRe.test(chars[ci])) chars[ci] = upper ? chars[ci].toUpperCase() : chars[ci].toLowerCase();
+             }
+             return chars.join('');
            }
            if (c0 === '@') {
              switch (op.slice(1)) {
@@ -1430,6 +1512,9 @@
                case 'L': return val.toLowerCase();
                case 'u': return val.charAt(0).toUpperCase() + val.slice(1);
                case 'E': return decodeEscapes(val, 'b').text;
+               case 'K': case 'k': return quoteForQ(val);
+               case 'A': return (attributeFlags(name) ? 'declare -' + attributeFlags(name) + ' ' : '') + name + '=' + quoteForQ(val);
+               case 'a': return attributeFlags(name);
              }
            }
            throw new FatalShellError('${' + name + op + '}: bad substitution', 1);
@@ -1528,7 +1613,12 @@
           // markers here, so they only ever match themselves.
           async function globField(text) {
             if (shell.options.noglob) return [String(text)];
-            var matches = await expandGlob(String(text), vfs, cwd, { dotglob: shell.shopt.dotglob, nocase: shell.shopt.nocaseglob });
+            var matches = await expandGlob(String(text), vfs, cwd, { dotglob: shell.shopt.dotglob, nocase: shell.shopt.nocaseglob, globstar: shell.shopt.globstar });
+            if (matches && !matches.length && shell.shopt.failglob) {
+              // Like an arithmetic error, failglob abandons the command line.
+              stderr('bash: no match: ' + unmarkGlob(String(text)) + '\n');
+              throw new ArithmeticAbort();
+            }
             if (matches && !matches.length && shell.shopt.nullglob) return [];
             return matches && matches.length ? matches : [String(text)];
           }
@@ -1548,8 +1638,12 @@
         var KEYWORDS = ['if', 'then', 'else', 'elif', 'fi', 'case', 'esac', 'for', 'select', 'while', 'until', 'do', 'done', 'in', 'function', 'time', '{', '}', '!', '[[', ']]'];
         var SESSION_BUILTINS = ['set', 'shift', 'local', 'declare', 'typeset', 'readonly', 'return', 'break', 'continue', 'eval', 'source', '.', 'let', 'unset', 'type', 'command', 'builtin', 'trap', 'wait', 'getopts', 'hash', 'shopt', 'exec'];
         function stderrLine(text) { stderr(text + '\n'); }
-        function guardIteration() {
+        // With an AbortSignal, loops give the event loop a turn now and then
+        // so that the signal can fire while a loop runs.
+        async function guardIteration() {
+          checkAborted();
           if (++iterations > maxIterations) throw new FatalShellError('loop iteration limit (' + maxIterations + ') exceeded', 1);
+          if (abortSignal && iterations % 1024 === 0) { await new Promise(function (resolve) { setTimeout(resolve, 0); }); checkAborted(); }
         }
         function pipefailOn() { return !!(options.pipefail || shell.options.pipefail); }
 
@@ -1655,9 +1749,14 @@
         async function evalArith(expr) {
           return arithmetic(String(expand(await resolveSubstitutions(expr), { braces: false, tilde: false })).replace(/\u0004/g, '$'), env);
         }
-        function arithError(e, expr) {
-          var reason = ['division by 0', 'negative exponent', 'expression recursion level exceeded'].indexOf(e.message) >= 0 ? e.message : 'syntax error in expression';
-          stderrLine('bash: ' + String(expr).trim() + ': ' + reason);
+        // "EXPR: REASON (error token is "TOKEN")", as bash words it.
+        function arithMessage(e, fallbackExpr) {
+          var a = e && e.arith;
+          if (!a) return String(fallbackExpr).trim() + ': ' + (['division by 0', 'exponent less than 0', 'expression recursion level exceeded'].indexOf(e && e.message) >= 0 ? e.message : 'arithmetic syntax error');
+          return a.expr.replace(/^\s+/, '') + ': ' + a.reason + (a.token != null ? ' (error token is "' + a.token + '")' : '');
+        }
+        function arithError(e, expr, prefix) {
+          stderrLine('bash: ' + (prefix || '') + arithMessage(e, expr));
         }
 
         // ---- state isolation for subshells, pipeline stages and `&` ----
@@ -1677,6 +1776,7 @@
           try { return await fn(); }
           catch (e) {
             if (e instanceof ExitSignal) return e.code;
+            if (e instanceof ArithmeticAbort) return 1;
             if (e instanceof FatalShellError) { stderrLine('bash: ' + e.message); return e.code; }
             if (e instanceof LoopSignal) return 0;
             if (e instanceof ReturnSignal) return e.code;
@@ -1791,6 +1891,8 @@
                 } else {
                   if (rp !== '/dev/null' && red.op === '<>' && !(await vfs.exists(rp))) await vfs.writeFile(rp, '');
                   ie.input = new InputStream(rp === '/dev/null' ? '' : await vfs.readFile(rp));
+                  // A regular file (not a pipe or device): wc sizes its columns by it.
+                  if (rp !== '/dev/null' && !/^\/dev\//.test(rp)) ie.input.regularFile = true;
                 }
                 ie.closed = false;
                 if (red.op === '<>') {
@@ -1883,17 +1985,25 @@
           if (!suppress && st !== 0 && shell.options.errexit && errexitSuppressed === 0 && ERREXIT_NODES[node.type] && !(node.type === 'Pipeline' && node.negated)) throw new ExitSignal(st);
           return st;
         }
-        async function runList(list, io) {
+        async function runList(list, io, top) {
           var last = 0;
           for (var j = 0; j < list.items.length; j++) {
             var item = list.items[j];
-            if (item.sep === '&') {
-              // Background jobs run to completion here, in their own subshell.
-              await runIsolated(function () { return run(item.node, io); });
-              env['!'] = String(4243 + j); last = status = 0;
-              continue;
+            checkAborted();
+            try {
+              if (item.sep === '&') {
+                // Background jobs run to completion here, in their own subshell.
+                await runIsolated(function () { return run(item.node, io); });
+                env['!'] = String(4243 + j); last = status = 0;
+                continue;
+              }
+              last = await runChecked(item.node, io, false);
+            } catch (e) {
+              if (!top || !(e instanceof ArithmeticAbort)) throw e;
+              // Skip what is left of the source line.
+              while (j < list.items.length - 1 && !list.items[j].eol) j++;
+              last = status = 1;
             }
-            last = await runChecked(item.node, io, false);
           }
           return last;
         }
@@ -1961,7 +2071,7 @@
               loopDepth++;
               try {
                 while (true) {
-                  guardIteration();
+                  await guardIteration();
                   if ((await runCond(node.cond, io) === 0) === node.until) break;
                   var r = await loopBody(node.body, io);
                   whileStatus = r.status;
@@ -1975,7 +2085,7 @@
               loopDepth++;
               try {
                 for (var i = 0; i < items.length; i++) {
-                  guardIteration();
+                  await guardIteration();
                   if (!assignVar(node.name, items[i])) return 1;
                   var fr = await loopBody(node.body, io);
                   forStatus = fr.status;
@@ -1990,7 +2100,7 @@
               try {
                 if (node.init.trim()) await evalArith(node.init);
                 while (true) {
-                  guardIteration();
+                  await guardIteration();
                   if (node.cond.trim() && Number(await evalArith(node.cond)) === 0) break;
                   var ar = await loopBody(node.body, io);
                   arithStatus = ar.status;
@@ -1998,7 +2108,7 @@
                   if (node.step.trim()) await evalArith(node.step);
                 }
               } catch (e) {
-                if (e instanceof SyntaxError || (e && /division by 0|negative exponent|recursion/.test(e.message))) { arithError(e, node.cond); return 1; }
+                if (e instanceof SyntaxError || (e && (e.arith || /division by 0|exponent less than 0|recursion/.test(e.message)))) { arithError(e, node.cond, '((: '); return 1; }
                 throw e;
               } finally { loopDepth--; }
               return arithStatus;
@@ -2022,7 +2132,7 @@
             case 'Arith': {
               if (shell.options.xtrace) stderrLine('+ ((' + node.expr + '))');
               try { return Number(await evalArith(node.expr)) !== 0 ? 0 : 1; }
-              catch (e) { if (e instanceof SyntaxError || (e && /division by 0|negative exponent|recursion/.test(e.message))) { arithError(e, node.expr); return 1; } throw e; }
+              catch (e) { if (e instanceof SyntaxError || (e && (e.arith || /division by 0|exponent less than 0|recursion/.test(e.message)))) { arithError(e, node.expr, '((: '); return 1; } throw e; }
             }
           }
           return 2;
@@ -2207,7 +2317,6 @@
           }
         }
         async function runSimpleCommand(node, io) {
-          commandArithmeticFailed = false;
           substitutionStatus = 0;
           var assignmentWords = [], commandWords = [], assigning = true;
           node.words.forEach(function (w) {
@@ -2221,7 +2330,6 @@
             pairs.push(value);
           }
           var argv = await expandWords(commandWords);
-          function arithmeticStatus(code) { return commandArithmeticFailed ? 1 : code; }
           var prefixArrays = node.arrayAssigns ? node.arrayAssigns.filter(function (a) { return a.position <= assignmentWords.length; }) : [];
           var argArrays = node.arrayAssigns ? node.arrayAssigns.filter(function (a) { return a.position > assignmentWords.length; }) : [];
           if (shell.options.xtrace && (argv.length || pairs.length)) {
@@ -2231,7 +2339,7 @@
             // A failed assignment (readonly variable) ends a non-interactive shell.
             for (var pi = 0; pi < pairs.length; pi++) if (!applyPair(pairs[pi])) throw new ExitSignal(1);
             for (var pa = 0; pa < prefixArrays.length; pa++) if (!(await assignArray(prefixArrays[pa].name, prefixArrays[pa].items, prefixArrays[pa].append))) return 1;
-            return arithmeticStatus(substitutionStatus);
+            return (substitutionStatus);
           }
           var name = argv.length ? argv[0] : '', args = argv.slice(1);
           var prepared;
@@ -2244,7 +2352,9 @@
           var commandStdin = {
             readAll: function () { requireFd(0, 'input'); return stdinStream.readAll(); },
             readUntil: function (delim) { requireFd(0, 'input'); return stdinStream.readUntil(delim); },
-            readChars: function (n) { requireFd(0, 'input'); return stdinStream.readChars(n); }
+            readLine: function () { requireFd(0, 'input'); return stdinStream.readLine(); },
+            readChars: function (n) { requireFd(0, 'input'); return stdinStream.readChars(n); },
+            regularFile: !!(stdinStream && stdinStream.regularFile)
           };
           if (!argv.length) {
             // Redirection-only command: assignments still apply to the shell.
@@ -2252,7 +2362,7 @@
               pairs.forEach(applyPair);
               for (var pr = 0; pr < prefixArrays.length; pr++) await assignArray(prefixArrays[pr].name, prefixArrays[pr].items, prefixArrays[pr].append);
             } finally { await flushAll(opened); }
-            return arithmeticStatus(substitutionStatus);
+            return (substitutionStatus);
           }
           if (name === 'exec') {
             if (args.length) { await flushAll(opened); stderrLine('bash: exec: arguments are not supported'); return 2; }
@@ -2336,7 +2446,11 @@
           var command = (isBuiltin ? BUILTINS.get(name) : null) || registry.get(lookupName) || COMMANDS.get(lookupName);
           if (node.onlyBuiltins && !isBuiltin) command = null;
           var errorPrefix = (isBuiltin ? 'bash: ' : '') + name + ': ';
+          var steps = 0;
           var ctx = { name: name, args: args, argv0: argv[0], cwd: cwd, env: Object.assign({}, env),
+            // Limits for utilities that loop or buffer output themselves.
+            checkOutput: function (n) { if (n > maxOutputBytes) throw new LimitError('output limit (' + maxOutputBytes + ' bytes) exceeded'); },
+            step: function () { checkAborted(); if (++steps > maxIterations) throw new LimitError(name + ': loop iteration limit (' + maxIterations + ') exceeded'); },
             stdin: commandStdin, stdout: { write: writeOut }, stderr: { write: writeErr },
             resolve: function (p) { return resolvePath(cwd, p); }, vfs: commandVfs,
             readFile: readOperand,
@@ -2378,9 +2492,9 @@
           function reportQuietly(message) { try { writeErr(message); } catch (_) { /* fd 2 closed too */ } }
           try {
             if (command) {
-              try { var code = await command(ctx); return arithmeticStatus(typeof code === 'number' ? code : 0); }
+              try { var code = await command(ctx); return (typeof code === 'number' ? code : 0); }
               catch (e) {
-                if (e instanceof ExitSignal) throw e;
+                if (e instanceof ExitSignal || e instanceof LimitError || e instanceof AbortedError) throw e;
                 reportQuietly(errorPrefix + (e && e.code === 'EBADF' ? 'write error: Bad file descriptor' : (e && e.message) || String(e)) + '\n');
                 return 1;
               }
@@ -2479,7 +2593,7 @@
               if (!args.length) { err('expression expected'); return 1; }
               var last = '0';
               try { for (var li = 0; li < args.length; li++) last = await evalArith(args[li]); }
-              catch (e) { arithError(e, args[li]); return 1; }
+              catch (e) { arithError(e, args[li], 'let: '); return 1; }
               return Number(last) !== 0 ? 0 : 1;
             }
             case 'unset': {
@@ -2677,6 +2791,7 @@
         var ast, topIo = { stdin: new InputStream(input), piped: false, out: null, err: null, fds: null };
         try { ast = parse(command); }
         catch (e) {
+          if (config.strict) throw e;
           stderr('bash: ' + (/^syntax error/.test(e.message) ? '' : 'syntax error: ') + (e.message || 'unexpected token') + '\n');
           // bash repeats the source line of an unexpected token.
           if (e.line) stderr('bash: `' + (originalCommand.split('\n')[e.line - 1] || '') + "'\n");
@@ -2687,12 +2802,19 @@
           catch (e) {
             if (e instanceof ExitSignal) status = e.code;
             else if (e instanceof FatalShellError) { stderr('bash: ' + e.message + '\n'); status = e.code; }
+            else if (e instanceof ArithmeticAbort) status = 1;
             else if (e instanceof LoopSignal) status = 0;
             else if (e instanceof ReturnSignal) status = e.code;
-            else { status = 1; stderr('bash: ' + (e.message || String(e)) + '\n'); }
+            else if (config._shell && (e instanceof LimitError || e instanceof AbortedError)) throw e;
+            else if (e instanceof LimitError) { limitHit = true; stderr('bash: ' + e.message + '\n'); status = 1; }
+            else if (e instanceof AbortedError) status = 130;
+            else if (config._shell) throw e;
+            else if (config.strict) throw e;
+            // A bug in bash.js itself, not a shell error.
+            else { status = 70; stderr('bash.js: internal error: ' + ((e && e.message) || String(e)) + '\n'); }
           }
         }
-        if (ast) await runTop(function () { return String(command || '').trim() ? runList(ast.body, topIo) : 0; });
+        if (ast) await runTop(function () { return String(command || '').trim() ? runList(ast.body, topIo, !config._shell) : 0; });
         // An EXIT trap runs once, when the top-level script finishes.
         if (!config._shell && shell.traps.has('EXIT')) {
           var exitTrap = shell.traps.get('EXIT'), finalStatus = status;
@@ -2725,6 +2847,23 @@
   function LoopSignal(kind, levels) { this.kind = kind; this.levels = levels; }
   function ReturnSignal(code) { this.code = code; }
   // An error that aborts the script (unbound variable, bad substitution).
+  // End (index after the closing ]) of a $[...] that starts at i, or -1.
+  function legacyArithmeticEnd(source, i) {
+    for (var depth = 1, k = i + 2; k < source.length; k++) {
+      if (source[k] === '[') depth++;
+      else if (source[k] === ']' && !--depth) return k + 1;
+      else if (source[k] === '\n') return -1;
+    }
+    return -1;
+  }
+  // An arithmetic expansion error: the command does not run and bash goes
+  // back to its top level (the next source line, or the end of a subshell).
+  function ArithmeticAbort() { this.message = 'arithmetic expansion error'; }
+  // A resource limit (maxOutputBytes, maxLoopIterations inside a utility):
+  // the whole exec() stops with status 1.
+  function LimitError(message) { this.message = message; }
+  // The AbortSignal passed in fired: the whole exec() stops with status 130.
+  function AbortedError() { this.message = 'aborted'; }
   function FatalShellError(message, code) { this.message = message; this.code = code == null ? 1 : code; }
   function newShellState(parent, config) {
     if (parent) {
@@ -2815,7 +2954,8 @@
       catch (e) {
         if (e instanceof UsageError) {
           ctx.error(e.message);
-          if (!options.noTryHelp && !e.noTry) ctx.stderr.write("Try '" + name + " --help' for more information.\n");
+          // diffutils 3.10+ prefixes the hint with the program name.
+          if (!options.noTryHelp && !e.noTry) ctx.stderr.write((options.tryPrefix ? name + ': ' : '') + "Try '" + name + " --help' for more information.\n");
           return options.usageCode == null ? 1 : options.usageCode;
         }
         throw e;
@@ -2938,7 +3078,10 @@
   //   conversions: allowed conversion letters (others are copied literally) }.
   function formatPrintf(format, args, hooks) {
     var out = '', argi = 0, errors = [], stopped = false;
-    function nextArg() { return argi < args.length ? (hooks ? args[argi++] : String(args[argi++])) : undefined; }
+    function nextArg(at) {
+      if (argi >= args.length && hooks && hooks.missing && at != null) hooks.missing(format, at);
+      return argi < args.length ? (hooks ? args[argi++] : String(args[argi++])) : undefined;
+    }
     function integerArg(raw) {
       if (hooks) return hooks.integer(raw);
       if (raw === undefined) return 0n;
@@ -3000,16 +3143,16 @@
         }
         if (c !== '%') { out += c; i++; continue; }
         if (format[i + 1] === '%') { out += '%'; i += 2; continue; }
-        var spec = {}, j = i + 1;
+        var spec = {}, j = i + 1, convStart = i;
         while (j < format.length && "-+ #0'".indexOf(format[j]) >= 0) {
           var f = format[j++];
           if (f === '-') spec.minus = true; else if (f === '+') spec.plus = true; else if (f === ' ') spec.space = true; else if (f === '#') spec.alt = true; else if (f === '0') spec.zero = true;
         }
-        if (format[j] === '*') { spec.width = Number(integerArg(nextArg())); consumed = true; j++; if (spec.width < 0) { spec.minus = true; spec.width = -spec.width; } }
+        if (format[j] === '*') { spec.width = Number(integerArg(nextArg(convStart))); consumed = true; j++; if (spec.width < 0) { spec.minus = true; spec.width = -spec.width; } }
         else { var w = format.slice(j).match(/^\d+/); if (w) { spec.width = Number(w[0]); j += w[0].length; } }
         if (format[j] === '.') {
           j++;
-          if (format[j] === '*') { spec.precision = Number(integerArg(nextArg())); consumed = true; j++; if (spec.precision < 0) spec.precision = null; }
+          if (format[j] === '*') { spec.precision = Number(integerArg(nextArg(convStart))); consumed = true; j++; if (spec.precision < 0) spec.precision = null; }
           else { var pr = format.slice(j).match(/^\d*/)[0]; spec.precision = Number(pr || 0); j += pr.length; }
         }
         while (j < format.length && 'hlLjzt'.indexOf(format[j]) >= 0) j++;
@@ -3018,7 +3161,11 @@
         i = j + 1;
         if (hooks && hooks.conversions.indexOf(conv) < 0) { out += format.slice(format.lastIndexOf('%', j), j + 1); continue; }
         if ('sbqcdiuoxXfFeEgGaA'.indexOf(conv) < 0) { errors.push('`' + conv + "': invalid format character"); return { consumed: consumed, done: true }; }
-        var raw = nextArg(); consumed = true;
+        var raw = nextArg(convStart); consumed = true;
+        if (hooks && hooks.nonFinite && 'diouxXeEfFgGaA'.indexOf(conv) >= 0 && !isFinite(hooks.float(raw))) {
+          out += pad('', '', hooks.nonFinite(hooks.float(raw)), spec, false);
+          continue;
+        }
         if (conv === 's' || conv === 'q' || conv === 'b' || conv === 'c') {
           var value = hooks ? (conv === 'c' ? hooks.char(raw) : hooks.string(raw)) : raw === undefined ? '' : raw;
           if (conv === 'q') value = shellQuote(value);
@@ -3354,11 +3501,14 @@
     var numberAll = o.has('n'), numberNonBlank = o.has('b'), squeeze = o.has('s');
     var plain = !showEnds && !showTabs && !nonPrinting && !numberAll && !numberNonBlank && !squeeze;
     var lineNo = 0, previousBlank = false;
+    function control(code) { return code === 0x7f ? '^?' : code < 32 ? '^' + String.fromCharCode(code + 64) : String.fromCharCode(code); }
     function visible(text) {
-      return text.replace(/[\x00-\x08\x0b-\x1f\x7f]|\t/g, function (ch) {
+      return text.replace(/[\x00-\x08\x0b-\x1f\x7f]|\t|[^\x00-\x7f]+/g, function (ch) {
         if (ch === '\t') return showTabs ? '^I' : ch;
         if (!nonPrinting) return ch;
-        return ch === '\x7f' ? '^?' : '^' + String.fromCharCode(ch.charCodeAt(0) + 64);
+        // GNU cat -v shows each byte >= 128 as M- plus the low seven bits.
+        if (ch.charCodeAt(0) > 0x7f) return Array.from(toBytes(ch)).map(function (b) { return 'M-' + control(b - 128); }).join('');
+        return control(ch.charCodeAt(0));
       });
     }
     return forEachInput(ctx, o.operands, function (text) {
@@ -3442,20 +3592,58 @@
 
   utility('rm', {}, async function (ctx) {
     var o = getopt(ctx.args, { flags: 'fiIrRdv', long: { force: 'f', interactive: { key: 'i', arg: 'optional' }, recursive: 'r', dir: 'd', verbose: 'v', 'no-preserve-root': 'npr', 'preserve-root': { key: 'pr', arg: 'optional' } } });
-    var force = o.last(['f', 'i', 'I']) === 'f', recursive = o.has('r') || o.has('R'), verbose = o.has('v');
+    var mode = o.last(['f', 'i', 'I']), force = mode === 'f', recursive = o.has('r') || o.has('R'), verbose = o.has('v');
+    var interactiveArg = mode === 'i' ? o.get('i') : null;
+    var interactive = mode === 'i' && interactiveArg !== 'never' && interactiveArg !== 'no' && interactiveArg !== 'none';
+    if (mode === 'i' && (interactiveArg === 'once')) { interactive = false; mode = 'I'; }
     if (!o.operands.length) { if (force) return 0; throw new UsageError('missing operand'); }
     var status = 0;
+    // Prompts on stderr and reads the answer from stdin (no answer is "no").
+    function confirm(question) {
+      ctx.stderr.write(ctx.name + ': ' + question + '? ');
+      var answer = ctx.stdin.readLine();
+      return answer != null && /^\s*[yY]/.test(answer);
+    }
+    async function describe(path, st) {
+      if (st.type === 'dir') return 'directory';
+      var content;
+      try { content = await ctx.vfs.readFile(path); } catch (_) { content = 'x'; }
+      return content === '' ? 'regular empty file' : 'regular file';
+    }
+    // Recursive removal: verbose and interactive need it entry by entry.
+    // Returns 'removed', 'kept' (a declined "descend" or empty
+    // directory: GNU then asks nothing about the ancestors) or 'left' (a
+    // declined file or non-empty directory: the parent is still asked about).
     async function removeTree(path, shown) {
       var st = await ctx.vfs.stat(path);
       if (st && st.type === 'dir') {
         var children = await ctx.vfs.readDir(path);
-        for (var i = 0; i < children.length; i++) await removeTree(resolvePath(path, children[i].name), shown.replace(/\/$/, '') + '/' + children[i].name);
+        if (interactive && !children.length) {
+          if (!confirm('remove directory ' + quoteName(shown))) return 'kept';
+        } else {
+          if (interactive && !confirm('descend into directory ' + quoteName(shown))) return 'kept';
+          var outcome = 'removed';
+          for (var i = 0; i < children.length; i++) {
+            var child = await removeTree(resolvePath(path, children[i].name), shown.replace(/\/$/, '') + '/' + children[i].name);
+            if (child === 'kept') outcome = 'kept'; else if (child === 'left' && outcome === 'removed') outcome = 'left';
+          }
+          if (outcome === 'kept') return 'kept';
+          if (interactive && !confirm('remove directory ' + quoteName(shown))) return 'left';
+          if (outcome === 'left') { ctx.error('cannot remove ' + quoteName(shown) + ': Directory not empty'); status = 1; return 'left'; }
+        }
         await ctx.vfs.remove(path, {});
-        ctx.stdout.write('removed directory ' + quoteName(shown) + '\n');
+        if (verbose) ctx.stdout.write('removed directory ' + quoteName(shown) + '\n');
       } else {
+        if (interactive && st && !confirm('remove ' + (await describe(path, st)) + ' ' + quoteName(shown))) return 'left';
         await ctx.vfs.remove(path, {});
-        ctx.stdout.write('removed ' + quoteName(shown) + '\n');
+        if (verbose) ctx.stdout.write('removed ' + quoteName(shown) + '\n');
       }
+      return 'removed';
+    }
+    if (mode === 'I' && (o.operands.length > 3 || recursive)) {
+      var count = o.operands.length;
+      var question = recursive ? 'remove ' + (count === 1 ? '1 argument recursively' : count + ' arguments recursively') : 'remove ' + count + ' arguments';
+      if (!confirm(question)) return 0;
     }
     for (var i = 0; i < o.operands.length; i++) {
       var operand = o.operands[i], path = ctx.resolve(operand);
@@ -3469,14 +3657,16 @@
             var empty = !(await ctx.vfs.readDir(path)).length;
             if (!o.has('d')) { ctx.error('cannot remove ' + quoteName(operand) + ': Is a directory'); status = 1; continue; }
             if (!empty) { ctx.error('cannot remove ' + quoteName(operand) + ': Directory not empty'); status = 1; continue; }
+            if (interactive && !confirm('remove directory ' + quoteName(operand))) continue;
             await ctx.vfs.remove(path, {});
             if (verbose) ctx.stdout.write('removed directory ' + quoteName(operand) + '\n');
             continue;
           }
-          if (verbose) await removeTree(path, operand);
+          if (verbose || interactive) await removeTree(path, operand);
           else await ctx.vfs.remove(path, { recursive: true });
           continue;
         }
+        if (interactive && !confirm('remove ' + (await describe(path, st)) + ' ' + quoteName(operand))) continue;
         await ctx.vfs.remove(path, {});
         if (verbose) ctx.stdout.write('removed ' + quoteName(operand) + '\n');
       } catch (e) { ctx.error('cannot remove ' + quoteName(operand) + ': ' + errorReason(e)); status = 1; }
@@ -3737,7 +3927,8 @@
     var order = ['l', 'w', 'm', 'c', 'L'].filter(function (k) { return want[k]; });
     var results = [], totals = { l: 0, w: 0, m: 0, c: 0, L: 0 }, usesStdin = false;
     var status = await forEachInput(ctx, o.operands, function (text, name) {
-      if (name === '-') usesStdin = true;
+      // GNU sizes columns by the input files; a pipe or device counts as 7 wide.
+      if (name === '-' && !ctx.stdin.regularFile) usesStdin = true;
       var counts = { l: 0, w: 0, m: Array.from(text).length, c: toBytes(text).length, L: 0 };
       counts.l = (text.match(/\n/g) || []).length;
       counts.w = (text.match(/[^\s]+/g) || []).length;
@@ -4282,6 +4473,16 @@
     return { text: '[' + (negate ? '^' : '') + body + ']', end: j + 1 };
   }
 
+  // GNU sed's numeric escapes: \xHH, \oNNN, \dNNN and \cX. `at` is the index
+  // of the letter after the backslash; returns { ch, end } or null.
+  function sedNumericEscape(text, at) {
+    var d = text[at], m;
+    if (d === 'x' && (m = /^[0-9a-fA-F]{1,2}/.exec(text.slice(at + 1)))) return { ch: String.fromCharCode(parseInt(m[0], 16)), end: at + 1 + m[0].length };
+    if (d === 'o' && (m = /^[0-7]{1,3}/.exec(text.slice(at + 1)))) return { ch: String.fromCharCode(parseInt(m[0], 8) & 255), end: at + 1 + m[0].length };
+    if (d === 'd' && (m = /^[0-9]{1,3}/.exec(text.slice(at + 1)))) return { ch: String.fromCharCode(Number(m[0]) & 255), end: at + 1 + m[0].length };
+    if (d === 'c' && at + 1 < text.length) return { ch: String.fromCharCode(text[at + 1].toUpperCase().charCodeAt(0) ^ 64), end: at + 2 };
+    return null;
+  }
   // POSIX BRE/ERE (GNU flavour) and Emacs syntax -> JavaScript RegExp source.
   // options.controlEscapes: \n \t \r \f \v \a are control characters (sed, awk).
   // options.bracketEscapes: passed to translateBracket.
@@ -4312,6 +4513,10 @@
         if (bre && (d === '+' || d === '?')) { out += atStart ? '\\' + d : d; atStart = false; continue; }
         if (/[1-9]/.test(d)) { out += '\\' + d; atStart = false; continue; }
         if (options.controlEscapes && controls[d]) { out += controls[d]; atStart = false; continue; }
+        if (options.numericEscapes) {
+          var numeric = sedNumericEscape(pattern, i - 1);
+          if (numeric) { out += escapeRegexChar(numeric.ch); i = numeric.end; atStart = false; continue; }
+        }
         if (gnuEscapes[d]) { out += gnuEscapes[d]; atStart = false; continue; }
         out += escapeRegexChar(d); atStart = false; continue;
       }
@@ -4380,12 +4585,20 @@
   // prefixes and `--` group separators. Returns { count, matched }.
   function scanLines(text, matcher, cfg, write, state) {
     var sep = cfg.sep || '\n', recs = lines(text, sep), count = 0, lastPrinted = -1, afterLeft = 0, stopAt = -1;
-    var useContext = cfg.before > 0 || cfg.after > 0;
-    function prefix(index, kind, column) {
+    // An explicit context option, even 0, separates groups with `--`.
+    var useContext = cfg.before > 0 || cfg.after > 0 || !!cfg.contextGiven;
+    // grep -b: UTF-8 byte offset of each record (computed on first use).
+    var offsets = null;
+    function byteOffset(index) {
+      if (!offsets) { offsets = [0]; for (var r = 0; r < recs.length; r++) offsets.push(offsets[r] + toBytes(recs[r]).length + toBytes(sep).length); }
+      return offsets[index];
+    }
+    function prefix(index, kind, column, within) {
       var p = '';
       if (cfg.name != null) p += cfg.name + (cfg.nullName ? '\0' : kind);
       if (cfg.lineNumber) p += (index + 1) + kind;
       if (column != null) p += column + kind;
+      if (cfg.byteOffset) p += (byteOffset(index) + (within ? toBytes(recs[index].slice(0, within)).length : 0)) + kind;
       return p;
     }
     function emit(index, kind) {
@@ -4396,7 +4609,7 @@
       var line = recs[index];
       if (kind === ':' && cfg.onlyMatching) {
         matcher.matches(line).forEach(function (m) {
-          write(prefix(index, ':', cfg.column ? m.index + 1 : null) + (cfg.replace != null ? m.text.replace(new RegExp(cfg.replaceSource, cfg.replaceFlags), cfg.replace) : m.text) + '\n');
+          write(prefix(index, ':', cfg.column ? m.index + 1 : null, m.index) + (cfg.replace != null ? m.text.replace(new RegExp(cfg.replaceSource, cfg.replaceFlags), cfg.replace) : m.text) + '\n');
         });
       } else if (kind === ':' && cfg.vimgrep) {
         matcher.matches(line).forEach(function (m) { write(prefix(index, ':', m.index + 1) + line + '\n'); });
@@ -4483,6 +4696,10 @@
       });
     } catch (e) { ctx.error(e.message.replace(/^Invalid regular expression: /, '')); return 2; }
     var matcher = makeMatcher(regexps);
+    var contextOptions = ['A', 'B', 'C', '#'].filter(function (k) { return o.get(k) != null; });
+    for (var ci = 0; ci < contextOptions.length; ci++) {
+      if (!/^\d+$/.test(String(o.get(contextOptions[ci])))) { ctx.error(o.get(contextOptions[ci]) + ': invalid context length argument'); return 2; }
+    }
     var context = o.get('C') != null ? Number(o.get('C')) : o.get('#') != null ? Number(o.get('#')) : 0;
     var after = o.get('A') != null ? Number(o.get('A')) : context, before = o.get('B') != null ? Number(o.get('B')) : context;
     var recursive = o.has('r') || o.has('R'), implicitDot = false;
@@ -4501,10 +4718,11 @@
       }
     }
     if (maxCount === 0 && o.get('m') != null) return 1;
-    function write(s) { out += s; }
+    // Output goes out as it is found, so it stays in order with error messages.
+    function write(s) { ctx.stdout.write(s); }
     function searchText(text, name) {
       if (!o.has('a') && o.get('binary') !== 'text' && isBinary(text)) {
-        if (o.get('binary') === 'without-match') return;
+        if (o.get('binary') === 'without-match' || o.has('I')) { if (listMode === 'L') write(name + (o.has('Z') ? '\0' : '\n')); return; }
         var found = matcher.test(text.split('\0').join('\n')) !== o.has('v') || (o.has('v') && lines(text).some(function (l) { return !matcher.test(l); }));
         if (found) {
           anyMatch = true;
@@ -4520,6 +4738,7 @@
         sep: o.has('z') ? '\0' : '\n', invert: o.has('v'), onlyMatching: o.has('o'), maxCount: maxCount,
         before: quietBody ? 0 : before, after: quietBody ? 0 : after, lineNumber: o.has('n') && !o.has('non'),
         name: showNames ? name : null, nullName: o.has('Z'), quietBody: quietBody, stopAtFirst: quiet || listMode === 'l' || listMode === 'L',
+        byteOffset: o.has('b'), contextGiven: contextOptions.length > 0,
         groupSeparator: o.has('ngs') ? '' : o.get('gs')
       }, write, state);
       if (result.matched) anyMatch = true;
@@ -4792,11 +5011,34 @@
     var tokens = args.slice(i), pos = 0, hasAction = false, maxDepth = Infinity, minDepth = 0, depthFirst = false, regexType = 'EMACS';
     var now = ctx.now(), status = 0, quit = false, batches = [], newerNodes = [];
     if (!paths.length) paths = ['.'];
-    function fail(message) { throw new UsageError(message); }
-    function needArg(name) { if (pos >= tokens.length) fail('missing argument to ' + quoteName(name)); return tokens[pos++]; }
+    // findutils 4.10 wording: `quotes' and no "Try 'find --help'" line.
+    function fail(message) { throw new UsageError(message, { noTry: true }); }
+    function bq(s) { return '`' + s + "'"; }
+    function needArg(name) { if (pos >= tokens.length) fail('missing argument to ' + bq(name)); return tokens[pos++]; }
+    function depthArg(name) {
+      var raw = needArg(name);
+      if (!/^\d+$/.test(raw)) fail('Expected a positive decimal integer argument to ' + name + ", but got '" + raw + "'");
+      return Number(raw);
+    }
+    // -perm MODE: octal, or symbolic (u+r,g=w ...) applied to 0 as GNU does.
+    function parseMode(raw) {
+      if (/^[0-7]{1,4}$/.test(raw)) return parseInt(raw, 8);
+      var mode = 0, ok = raw !== '';
+      raw.split(',').forEach(function (clause) {
+        var m = clause.match(/^([ugoa]*)([-+=])([rwxXst]*)$/);
+        if (!m) { ok = false; return; }
+        var who = m[1] || 'a', bits = 0;
+        var whoMask = (/[ua]/.test(who) ? 2496 : 0) | (/[ga]/.test(who) ? 1080 : 0) | (/[oa]/.test(who) ? 519 : 0);
+        if (/[ua]/.test(who)) bits |= (/r/.test(m[3]) ? 256 : 0) | (/w/.test(m[3]) ? 128 : 0) | (/[xX]/.test(m[3]) ? 64 : 0) | (/s/.test(m[3]) ? 2048 : 0);
+        if (/[ga]/.test(who)) bits |= (/r/.test(m[3]) ? 32 : 0) | (/w/.test(m[3]) ? 16 : 0) | (/[xX]/.test(m[3]) ? 8 : 0) | (/s/.test(m[3]) ? 1024 : 0);
+        if (/[oa]/.test(who)) bits |= (/r/.test(m[3]) ? 4 : 0) | (/w/.test(m[3]) ? 2 : 0) | (/[xX]/.test(m[3]) ? 1 : 0) | (/t/.test(m[3]) ? 512 : 0);
+        if (m[2] === '+') mode |= bits; else if (m[2] === '-') mode &= ~bits; else mode = (mode & ~whoMask) | bits;
+      });
+      return ok ? mode : null;
+    }
     function numericTest(raw, name) {
       var m = String(raw).match(/^([+-]?)(\d+)$/);
-      if (!m) fail('invalid argument ' + quoteName(raw) + ' to ' + quoteName(name));
+      if (!m) fail(name === '-links' ? 'non-numeric argument to -links: ' + "'" + raw + "'" : 'invalid argument ' + bq(raw) + ' to ' + bq(name));
       var n = Number(m[2]);
       return function (v) { return m[1] === '+' ? v > n : m[1] === '-' ? v < n : v === n; };
     }
@@ -4815,24 +5057,34 @@
         }
         case '-size': {
           var raw = needArg(tok), sm = raw.match(/^([+-]?)(\d+)([bcwkMG]?)$/);
-          if (!sm) fail('invalid -size type ' + quoteName(raw));
+          if (!sm) fail('invalid -size type ' + bq(raw));
           var unit = { '': 512, b: 512, c: 1, w: 2, k: 1024, M: 1048576, G: 1073741824 }[sm[3]];
           return { type: 'size', sign: sm[1], n: Number(sm[2]), unit: unit };
         }
         case '-empty': return { type: 'empty' };
         case '-mtime': case '-mmin': case '-atime': case '-amin': case '-ctime': case '-cmin': { return { type: 'time', unit: /min$/.test(tok) ? 60000 : 86400000, test: numericTest(needArg(tok), tok) }; }
         case '-newer': case '-anewer': case '-cnewer': { var newer = { type: 'newer', ref: needArg(tok) }; newerNodes.push(newer); return newer; }
-        case '-maxdepth': maxDepth = Number(needArg(tok)); return { type: 'true' };
-        case '-mindepth': minDepth = Number(needArg(tok)); return { type: 'true' };
+        case '-maxdepth': maxDepth = depthArg(tok); return { type: 'true' };
+        case '-mindepth': minDepth = depthArg(tok); return { type: 'true' };
         case '-depth': case '-d': depthFirst = true; return { type: 'true' };
-        case '-regextype': { var rt = needArg(tok); regexType = { emacs: 'EMACS', 'posix-basic': 'BRE', 'posix-extended': 'ERE', 'posix-egrep': 'ERE', egrep: 'ERE', grep: 'BRE', 'findutils-default': 'EMACS', 'gnu-awk': 'ERE', awk: 'ERE', 'posix-awk': 'ERE', sed: 'BRE' }[rt]; if (!regexType) fail('Unknown regular expression type ' + quoteName(rt)); return { type: 'true' }; }
+        case '-regextype': { var rt = needArg(tok); regexType = { emacs: 'EMACS', 'posix-basic': 'BRE', 'posix-extended': 'ERE', 'posix-egrep': 'ERE', egrep: 'ERE', grep: 'BRE', 'findutils-default': 'EMACS', 'gnu-awk': 'ERE', awk: 'ERE', 'posix-awk': 'ERE', sed: 'BRE' }[rt]; if (!regexType) fail('Unknown regular expression type ' + quoteName(rt) + "; valid types are 'findutils-default', 'ed', 'emacs', 'gnu-awk', 'grep', 'posix-awk', 'awk', 'posix-basic', 'posix-egrep', 'egrep', 'posix-extended', 'posix-minimal-basic', 'sed'."); return { type: 'true' }; }
         case '-xdev': case '-mount': case '-follow': case '-noleaf': case '-daystart': case '-ignore_readdir_race': case '-nowarn': case '-warn': return { type: 'true' };
         case '-true': return { type: 'true' };
         case '-false': return { type: 'false' };
         case '-readable': case '-writable': return { type: 'true' };
         case '-executable': return { type: 'executable' };
-        case '-perm': { var perm = needArg(tok); return { type: 'perm', perm: perm }; }
-        case '-user': case '-group': case '-uid': case '-gid': needArg(tok); return { type: 'true' };
+        case '-perm': {
+          var perm = needArg(tok), permBits = parseMode(perm.replace(/^[-\/+]/, ''));
+          if (permBits === null) fail('invalid mode ' + quoteName(perm));
+          return { type: 'perm', kind: /^[-\/]/.test(perm) ? perm.charAt(0) : '', bits: permBits };
+        }
+        // The VFS has no owners: every file belongs to $USER (as -ls shows).
+        case '-user': case '-group': {
+          var owner = needArg(tok), me = ctx.env.USER || 'user';
+          if (owner !== me && !/^\d+$/.test(owner)) fail('invalid ' + (tok === '-user' ? 'user name or UID' : 'group name or GID') + ' argument to ' + tok + ": '" + owner + "'");
+          return { type: 'true' };
+        }
+        case '-uid': case '-gid': numericTest(needArg(tok), tok); return { type: 'true' };
         case '-nouser': case '-nogroup': return { type: 'false' };
         case '-links': { return { type: 'links', test: numericTest(needArg(tok), tok) }; }
         case '-prune': return { type: 'prune' };
@@ -4847,7 +5099,7 @@
           hasAction = true;
           var command = [];
           while (pos < tokens.length && tokens[pos] !== ';' && !(tokens[pos] === '+' && command[command.length - 1] === '{}')) command.push(tokens[pos++]);
-          if (pos >= tokens.length || !command.length) fail('missing argument to ' + quoteName(tok));
+          if (pos >= tokens.length || !command.length) fail('missing argument to ' + bq(tok));
           var batch = tokens[pos++] === '+';
           var node = { type: 'exec', command: command, batch: batch, dir: /dir$/.test(tok), pending: [] };
           if (batch) batches.push(node);
@@ -4858,26 +5110,27 @@
       if (tok.charAt(0) === '-') throw new UsageError('unknown predicate `' + tok + "'", { noTry: true });
       fail('paths must precede expression: ' + quoteName(tok));
     }
+    function operandAfter(op) { if (pos >= tokens.length) fail("expected an expression after '" + op + "'"); }
     function parseUnary() {
-      if (tokens[pos] === '!' || tokens[pos] === '-not') { pos++; return { type: 'not', expr: parseUnary() }; }
+      if (tokens[pos] === '!' || tokens[pos] === '-not') { var notOp = tokens[pos++]; operandAfter(notOp); return { type: 'not', expr: parseUnary() }; }
       return parsePrimary();
     }
     function parseAnd() {
       var left = parseUnary();
       while (pos < tokens.length && tokens[pos] !== ')' && tokens[pos] !== '-o' && tokens[pos] !== '-or' && tokens[pos] !== ',') {
-        if (tokens[pos] === '-a' || tokens[pos] === '-and') pos++;
+        if (tokens[pos] === '-a' || tokens[pos] === '-and') { pos++; operandAfter(tokens[pos - 1]); }
         left = { type: 'and', left: left, right: parseUnary() };
       }
       return left;
     }
     function parseOr() {
       var left = parseAnd();
-      while (tokens[pos] === '-o' || tokens[pos] === '-or') { pos++; left = { type: 'or', left: left, right: parseAnd() }; }
+      while (tokens[pos] === '-o' || tokens[pos] === '-or') { pos++; operandAfter(tokens[pos - 1]); left = { type: 'or', left: left, right: parseAnd() }; }
       return left;
     }
     function parseList() {
       var left = parseOr();
-      while (tokens[pos] === ',') { pos++; left = { type: 'list', left: left, right: parseOr() }; }
+      while (tokens[pos] === ',') { pos++; operandAfter(','); left = { type: 'list', left: left, right: parseOr() }; }
       return left;
     }
     var expr = tokens.length ? parseList() : { type: 'true' };
@@ -4948,9 +5201,9 @@
           return file.st.mtime != null && node.refStat.mtime != null && +new Date(file.st.mtime) > +new Date(node.refStat.mtime);
         case 'executable': return file.st.type === 'dir' || (file.st.mode != null && (file.st.mode & 73) !== 0);
         case 'perm': {
-          var mode = (file.st.mode != null ? file.st.mode : file.st.type === 'dir' ? 493 : 420) & 4095, spec = node.perm.replace(/^[-\/]/, ''), want = parseInt(spec, 8);
-          if (isNaN(want)) return false;
-          return node.perm.charAt(0) === '-' ? (mode & want) === want : node.perm.charAt(0) === '/' ? (mode & want) !== 0 : mode === want;
+          var mode = (file.st.mode != null ? file.st.mode : file.st.type === 'dir' ? 493 : 420) & 4095, want = node.bits;
+          // -/MODE with no bits matches everything, as in GNU find.
+          return node.kind === '-' ? (mode & want) === want : node.kind === '/' ? (want === 0 || (mode & want) !== 0) : mode === want;
         }
         case 'links': return node.test(file.st.type === 'dir' ? 2 : 1);
         case 'prune': if (!depthFirst) file.pruned = true; return true;
@@ -5052,7 +5305,7 @@
     function compile(raw, flags) {
       if (raw === '') return null; // empty regex: reuse the last one at run time
       try {
-        return new RegExp(translateRegex(raw, ere ? 'ERE' : 'BRE', { controlEscapes: true, bracketEscapes: 'control' }), 's' + (flags.indexOf('I') >= 0 ? 'i' : '') + (flags.indexOf('M') >= 0 ? 'm' : ''));
+        return new RegExp(translateRegex(raw, ere ? 'ERE' : 'BRE', { controlEscapes: true, numericEscapes: true, bracketEscapes: 'control' }), 's' + (flags.indexOf('I') >= 0 ? 'i' : '') + (flags.indexOf('M') >= 0 ? 'm' : ''));
       } catch (e) { fail(e.message.replace(/^Invalid regular expression: .*: /, '')); }
     }
     function parseAddress() {
@@ -5081,6 +5334,8 @@
         pos++;
         skipBlanks();
         if (script[pos] === '\n') pos++;
+        // GNU accepts a final `a\` with no text: it adds nothing.
+        else if (pos >= n) return null;
       }
       if (pos >= n) fail('expected \\ after `a\', `c\' or `i\'');
       var out = '';
@@ -5095,7 +5350,7 @@
     function readLabel() {
       skipBlanks();
       var start = pos;
-      while (pos < n && script[pos] !== '\n' && script[pos] !== ';') pos++;
+      while (pos < n && script[pos] !== '\n' && script[pos] !== ';' && script[pos] !== '}') pos++;
       return script.slice(start, pos).replace(/\s+$/, '');
     }
     function endOfCommand() {
@@ -5124,7 +5379,7 @@
       skipBlanks();
       while (script[pos] === '!') { command.negate = true; pos++; skipBlanks(); }
       var cmd = script[pos++];
-      if (cmd === undefined) fail('missing command');
+      if (cmd === undefined) fail('missing command', n);
       command.cmd = cmd;
       switch (cmd) {
         case '{': blocks.push(commands.length); commands.push(command); continue;
@@ -5171,7 +5426,7 @@
             else if (f === 'p') { command.print++; pos++; }
             else if (f === 'i' || f === 'I') { flags += 'I'; pos++; }
             else if (f === 'm' || f === 'M') { flags += 'M'; pos++; }
-            else if (f === 'e') fail('the `e\' flag is not supported by bash.js');
+            else if (f === 'e') { command.execute = true; pos++; }
             else if (/\d/.test(f)) { var nth = script.slice(pos).match(/^\d+/)[0]; command.nth = Number(nth); pos += nth.length; if (command.nth === 0) fail('number option to `s\' command may not be zero'); }
             else if (f === 'w') { pos++; skipBlanks(); command.file = readToEol(); wfiles.push(command.file); pos--; break; }
             else break;
@@ -5194,7 +5449,9 @@
           break;
         }
         case 'v': readLabel(); commands.push(command); continue;
-        case 'e': fail('the `e\' command is not supported by bash.js');
+        // e COMMAND runs COMMAND (output goes out first); a bare e runs the
+        // pattern space and replaces it with the output.
+        case 'e': skipBlanks(); command.command = readToEol(); commands.push(command); continue;
         default: fail('unknown command: `' + cmd + '\'');
       }
       commands.push(command);
@@ -5220,8 +5477,9 @@
       var c = raw[i];
       if (c === '&') { flush(); parts.push({ group: 0 }); continue; }
       if (c !== '\\' || i + 1 >= raw.length) { literal += c; continue; }
-      var d = raw[++i];
-      if (/\d/.test(d)) { flush(); parts.push({ group: Number(d) }); }
+      var d = raw[++i], numeric = sedNumericEscape(raw, i);
+      if (numeric) { literal += numeric.ch; i = numeric.end - 1; }
+      else if (/\d/.test(d)) { flush(); parts.push({ group: Number(d) }); }
       else if ('LUluE'.indexOf(d) >= 0) { flush(); parts.push({ caseOp: d }); }
       else if (d === 'n') literal += '\n';
       else if (d === 't') literal += '\t';
@@ -5274,8 +5532,17 @@
     sources.forEach(function (s) { records(s.text, sep).forEach(function (r) { recs.push({ text: r, file: s.name }); }); });
     var out = '', missingNewline = false, index = 0;
     var ranges = commands.map(function (c) { return { active: !!(c.a1 && c.a1.type === 'zero'), end: 0 }; });
-    function write(text) { if (!text) return; if (missingNewline) { out += sep; missingNewline = false; } out += text; }
-    function writeLine(text, newline) { if (missingNewline) { out += sep; missingNewline = false; } out += text; if (newline) out += sep; else missingNewline = true; }
+    // Output is collected before it is written: keep it within the limit.
+    function checkOutput() { if (ctx.checkOutput) ctx.checkOutput(out.length); }
+    function write(text) { if (!text) return; if (missingNewline) { out += sep; missingNewline = false; } out += text; checkOutput(); }
+    function writeLine(text, newline) { if (missingNewline) { out += sep; missingNewline = false; } out += text; if (newline) out += sep; else missingNewline = true; checkOutput(); }
+    // The e command and the s///e flag run a command line through the shell.
+    async function runCommand(line) {
+      if (!ctx.exec) throw new SedError('the `e\' command needs a shell');
+      return (await ctx.exec(line, { capture: true })).stdout;
+    }
+    // A jump back (b, t, T) or a D restart can loop forever, as in GNU sed.
+    function step() { if (ctx.step) ctx.step(); }
     function nextRecord() {
       if (index >= recs.length) return null;
       var r = recs[index++];
@@ -5356,15 +5623,15 @@
         switch (c.cmd) {
           case '{': break;
           case '=': write(shared.lineNo + '\n'); break;
-          case 'a': queue.push({ text: c.text + '\n' }); break;
-          case 'i': write(c.text + '\n'); break;
+          case 'a': if (c.text != null) queue.push({ text: c.text + '\n' }); break;
+          case 'i': if (c.text != null) write(c.text + '\n'); break;
           case 'c':
-            if (!c.a2 || c.negate || !ranges[pc - 1].active) write(c.text + '\n');
+            if ((!c.a2 || c.negate || !ranges[pc - 1].active) && c.text != null) write(c.text + '\n');
             autoprint = false; endCycle = true; break;
           case 'd': autoprint = false; endCycle = true; break;
           case 'D':
             if (ps.indexOf('\n') < 0) { autoprint = false; endCycle = true; break; }
-            ps = ps.slice(ps.indexOf('\n') + 1); autoprint = false; endCycle = true; restart = true; break;
+            ps = ps.slice(ps.indexOf('\n') + 1); autoprint = false; endCycle = true; restart = true; step(); break;
           case 'g': ps = hold; break;
           case 'G': ps += '\n' + hold; break;
           case 'h': hold = ps; break;
@@ -5391,9 +5658,13 @@
           }
           case 'w': writeFile(c.file, ps + '\n'); break;
           case 'W': writeFile(c.file, ps.split('\n')[0] + '\n'); break;
-          case 'b': pc = c.target != null ? c.target : commands.length; break;
-          case 't': if (shared.replaced) { shared.replaced = false; pc = c.target != null ? c.target : commands.length; } break;
-          case 'T': if (!shared.replaced) pc = c.target != null ? c.target : commands.length; else shared.replaced = false; break;
+          case 'e':
+            if (c.command) write(await runCommand(c.command));
+            else ps = (await runCommand(ps)).replace(/\n$/, '');
+            break;
+          case 'b': pc = c.target != null ? c.target : commands.length; if (pc < commands.length) step(); break;
+          case 't': if (shared.replaced) { shared.replaced = false; pc = c.target != null ? c.target : commands.length; if (pc < commands.length) step(); } break;
+          case 'T': if (!shared.replaced) { pc = c.target != null ? c.target : commands.length; if (pc < commands.length) step(); } else shared.replaced = false; break;
           case 'y': ps = Array.from(ps).map(function (ch) { return c.map.has(ch) ? c.map.get(ch) : ch; }).join(''); break;
           case 'z': ps = ''; break;
           case 'F': write((shared.file === '-' ? '-' : shared.file) + '\n'); break;
@@ -5412,6 +5683,7 @@
             }
             if (did) {
               ps = result + ps.slice(last);
+              if (c.execute) ps = (await runCommand(ps)).replace(/\n$/, '');
               shared.replaced = true;
               for (var pp = 0; pp < c.print; pp++) writeLine(ps, true);
               if (c.file != null) writeFile(c.file, ps + '\n');
@@ -5514,7 +5786,7 @@
   }
 
   function lexAwk(source) {
-    var tokens = [], i = 0, line = 1, n = source.length;
+    var tokens = [], i = 0, line = 1, n = source.length, warnings = tokens.warnings = [];
     function push(type, value, start) { tokens.push({ type: type, value: value, line: line, start: start }); }
     function regexAllowed() {
       var last = tokens[tokens.length - 1];
@@ -5544,6 +5816,11 @@
           raw += source[j++];
         }
         if (j >= n) throw Object.assign(new AwkError('unterminated string', 1), { syntax: true, line: line, column: i });
+        // gawk warns about escapes it does not know (they stand for the character).
+        raw.replace(/\\(x[0-9a-fA-F]|[\s\S])/g, function (_, e) {
+          if (!/^(x[0-9a-fA-F]|[ntrabfv\\"0-7])$/.test(e)) warnings.push("escape sequence `\\" + e + "' treated as plain `" + e + "'");
+          return '';
+        });
         push('str', awkUnescape(raw), start); i = j + 1; continue;
       }
       if (c === '/' && regexAllowed()) {
@@ -5578,6 +5855,13 @@
     return tokens;
   }
 
+  // Argument counts gawk accepts for its built-in functions: [min, max].
+  var AWK_ARITY = {
+    substr: [2, 3], index: [2, 2], split: [2, 4], sub: [2, 3], gsub: [2, 3], gensub: [3, 4], match: [2, 3],
+    sprintf: [1, Infinity], length: [0, 1], int: [1, 1], sqrt: [1, 1], exp: [1, 1], log: [1, 1], sin: [1, 1], cos: [1, 1],
+    atan2: [2, 2], rand: [0, 0], srand: [0, 1], tolower: [1, 1], toupper: [1, 1], system: [1, 1], close: [1, 2],
+    fflush: [0, 1], strftime: [0, 4], systime: [0, 0], mktime: [1, 2], asort: [1, 3], asorti: [1, 3]
+  };
   function parseAwk(source) {
     var tokens = lexAwk(source), p = 0, functions = {}, items = [];
     function peek(k) { return tokens[p + (k || 0)]; }
@@ -5833,7 +6117,9 @@
           if (is('(')) {
             p++;
             var bargs = is(')') ? [] : parseExprList();
-            expect(')');
+            var closing = expect(')');
+            var arity = AWK_ARITY[t.value];
+            if (arity && (bargs.length < arity[0] || bargs.length > arity[1])) fail(bargs.length + ' is invalid as number of arguments for ' + t.value, closing);
             return { type: 'builtin', name: t.value, args: bargs };
           }
           if (t.value === 'length') return { type: 'builtin', name: 'length', args: [] };
@@ -5901,7 +6187,7 @@
       var action = is('{') ? parseBlock() : null;
       items.push({ kind: 'main', pattern: pattern, pattern2: pattern2, action: action });
     }
-    return { items: items, functions: functions };
+    return { items: items, functions: functions, warnings: tokens.warnings };
   }
 
   // Strings read from input that look like numbers ("strnum") compare numerically.
@@ -5919,14 +6205,20 @@
     if (special) return special[2].toLowerCase() === 'inf' ? (special[1] === '-' ? -Infinity : Infinity) : NaN;
     return 0;
   }
+  // gawk spells special values with a sign: +inf, -inf, -nan (as from log(-1)).
+  function awkNonFinite(n) { return isNaN(n) ? '-nan' : n < 0 ? '-inf' : '+inf'; }
   function awkFormatNumber(n, format) {
-    if (Number.isInteger(n)) return Object.is(n, -0) ? '-0' : BigInt(n).toString();
-    if (isNaN(n)) return 'nan';
-    if (!isFinite(n)) return n < 0 ? '-inf' : 'inf';
+    if (Number.isInteger(n)) return BigInt(n).toString();
+    if (!isFinite(n)) return awkNonFinite(n);
     return formatPrintf(format, [n], AWK_PRINTF_HOOKS).text;
   }
   var AWK_PRINTF_HOOKS = {
     noEscapes: true, noRepeat: true, conversions: 'cdiouxXeEfFgGaAs',
+    nonFinite: awkNonFinite,
+    // gawk stops with a fatal error when the arguments run out.
+    missing: function (format, at) {
+      throw new AwkError('not enough arguments to satisfy format string\n\t`' + format + "'\n\t" + ' '.repeat(at + 1) + '^ ran out for this one');
+    },
     integer: function (v) { var n = awkNumber(v); return isFinite(n) ? BigInt(Math.trunc(n)) : 0n; },
     float: function (v) { return awkNumber(v); },
     string: function (v) { return awkString(v, '%.6g'); },
@@ -6019,6 +6311,8 @@
     function outStr(v) { return typeof v === 'number' ? awkFormatNumber(v, awkString(special('OFMT'), '%.6g') || '%.6g') : awkString(v, '%.6g'); }
     function subscript(values) { return values.map(function (v) { return typeof v === 'number' && Number.isInteger(v) ? BigInt(v).toString() : str(v); }).join(str(special('SUBSEP'))); }
     function regexFor(source, flags) {
+      // gawk's IGNORECASE makes every regex match ignore case.
+      if (awkBool(special('IGNORECASE')) && (flags || '').indexOf('i') < 0) flags = (flags || '') + 'i';
       var key = source + '\u0000' + (flags || '');
       var re = regexCache.get(key);
       if (!re) {
@@ -6102,7 +6396,7 @@
           setScalar('FILENAME', arg); setScalar('FNR', 0);
           return new AwkReader(text);
         } catch (e) {
-          if (e.code !== 'EISDIR') throw new AwkError('cannot open file `' + arg + '\' for reading: ' + errorReason(e));
+          if (e.code !== 'EISDIR') throw Object.assign(new AwkError('cannot open file `' + arg + '\' for reading: ' + errorReason(e)), { context: '' });
           ctx.stderr.write('awk: cmd. line:1: warning: command line argument `' + arg + '\' is a directory: skipped\n');
         }
       }
@@ -6325,6 +6619,7 @@
         return x < y ? -1 : x > y ? 1 : 0;
       });
     }
+    function warn(message) { ctx.stderr.write('awk: cmd. line:1: warning: ' + message + '\n'); }
     async function builtin(node) {
       var a = node.args, name = node.name;
       switch (name) {
@@ -6401,9 +6696,9 @@
         case 'sin': return Math.sin(awkNumber(await ev(a[0])));
         case 'cos': return Math.cos(awkNumber(await ev(a[0])));
         case 'atan2': return Math.atan2(awkNumber(await ev(a[0])), awkNumber(await ev(a[1])));
-        case 'exp': return Math.exp(awkNumber(await ev(a[0])));
-        case 'log': return Math.log(awkNumber(await ev(a[0])));
-        case 'sqrt': return Math.sqrt(awkNumber(await ev(a[0])));
+        case 'exp': { var ex = awkNumber(await ev(a[0])), er = Math.exp(ex); if (!isFinite(er) && isFinite(ex)) warn('exp: argument ' + str(ex) + ' is out of range'); return er; }
+        case 'log': { var lx = awkNumber(await ev(a[0])); if (lx < 0) warn('log: received negative argument ' + str(lx)); return Math.log(lx); }
+        case 'sqrt': { var sx = awkNumber(await ev(a[0])); if (sx < 0) warn('sqrt: received negative argument ' + str(sx)); return Math.sqrt(sx); }
         case 'int': return Math.trunc(awkNumber(await ev(a[0])));
         case 'rand': return nextRandom();
         case 'srand': {
@@ -6491,12 +6786,14 @@
           return;
         case 'while':
           while (awkBool(await ev(node.cond))) {
+            if (ctx.step) ctx.step();
             try { await exec(node.body); }
             catch (e) { if (e === AWK_BREAK) break; if (e !== AWK_CONTINUE) throw e; }
           }
           return;
         case 'do':
           do {
+            if (ctx.step) ctx.step();
             try { await exec(node.body); }
             catch (e) { if (e === AWK_BREAK) break; if (e !== AWK_CONTINUE) throw e; }
           } while (awkBool(await ev(node.cond)));
@@ -6504,6 +6801,7 @@
         case 'for':
           if (node.init) await exec(node.init);
           while (!node.cond || awkBool(await ev(node.cond))) {
+            if (ctx.step) ctx.step();
             try { await exec(node.body); }
             catch (e) { if (e === AWK_BREAK) break; if (e !== AWK_CONTINUE) throw e; }
             if (node.step) await exec(node.step);
@@ -6551,7 +6849,7 @@
     var begins = program.items.filter(function (it) { return it.kind === 'BEGIN'; });
     var mains = program.items.filter(function (it) { return it.kind === 'main'; });
     var ends = program.items.filter(function (it) { return it.kind === 'END'; });
-    var exitCode = 0;
+    var exitCode = 0, inputStarted = false;
     async function runRules(rules) {
       for (var i = 0; i < rules.length; i++) {
         var rule = rules[i];
@@ -6573,6 +6871,7 @@
       try { await runRules(begins); }
       catch (e) { if (e instanceof AwkExit) { exiting = e; } else if (e === AWK_NEXT || e === AWK_NEXTFILE) throw new AwkError('`next\' used in BEGIN action'); else throw e; }
       if (!exiting && (mains.length || ends.length)) {
+        inputStarted = true;
         var rec;
         while ((rec = await nextMainRecord()) !== null) {
           setScalar('NR', awkNumber(special('NR')) + 1);
@@ -6590,6 +6889,10 @@
       if (exiting && exiting.code != null) exitCode = exiting.code;
       try { await runRules(ends); }
       catch (e) { if (e instanceof AwkExit) { if (e.code != null) exitCode = e.code; } else throw e; }
+    } catch (e) {
+      // Runtime errors after input started name the file and record.
+      if (e instanceof AwkError && inputStarted && e.context == null) e.context = 'FILENAME=' + (str(special('FILENAME')) || '-') + ' FNR=' + str(special('FNR'));
+      throw e;
     } finally {
       await flushOutputs(true);
     }
@@ -6620,10 +6923,10 @@
     else if (fs != null) fs = awkUnescape(fs);
     for (var f = 0; f < programFiles.length; f++) {
       try { programText = (programText ? programText + '\n' : '') + await ctx.readFile(programFiles[f]); }
-      catch (e) { ctx.error('fatal: can\'t open source file `' + programFiles[f] + '\' for reading: ' + errorReason(e)); return 2; }
+      catch (e) { ctx.error('fatal: cannot open source file `' + programFiles[f] + '\' for reading: ' + errorReason(e)); return 2; }
     }
     if (programText === null) {
-      if (i >= args.length) { ctx.stderr.write('Usage: awk [POSIX or GNU style options] -f progfile [--] file ...\nUsage: awk [POSIX or GNU style options] [--] \'program\' file ...\n'); return 2; }
+      if (i >= args.length) { ctx.stderr.write('Usage: awk [POSIX or GNU style options] -f progfile [--] file ...\nUsage: awk [POSIX or GNU style options] [--] \'program\' file ...\n'); return 1; }
       programText = args[i++];
     }
     var program;
@@ -6638,11 +6941,12 @@
       }
       throw e;
     }
+    (program.warnings || []).forEach(function (w) { ctx.stderr.write('awk: cmd. line:1: warning: ' + w + '\n'); });
     var setup = { operands: args.slice(i), fs: fs, assignments: assignments, status: 0, depth: 0 };
     try { return await runAwk(ctx, program, setup); }
     catch (e) {
       if (e instanceof AwkError) {
-        ctx.stderr.write('awk: cmd. line:1: ' + (/division by zero/.test(e.message) ? 'error' : 'fatal') + ': ' + e.message + '\n');
+        ctx.stderr.write('awk: cmd. line:1: ' + (e.context ? '(' + e.context + ') ' : '') + (/division by zero/.test(e.message) ? 'error' : 'fatal') + ': ' + e.message + '\n');
         return /division by zero/.test(e.message) ? 1 : e.exitCode;
       }
       if (e === AWK_BREAK || e === AWK_CONTINUE) { ctx.stderr.write('awk: cmd. line:1: error: `break\' is not allowed outside a loop\n'); return 1; }
@@ -6702,12 +7006,22 @@
     var nl = text.charAt(text.length - 1) === '\n' ? '\n' : '';
     var body = nl ? text.slice(0, -1) : text;
     if (o.ignoreCase) body = body.toLowerCase();
+    if (o.ignoreTabExpansion) body = expandTabs(body);
     if (o.ignoreAllSpace) body = body.replace(/[ \t\r\f\v]+/g, '');
     else if (o.ignoreSpaceChange) body = body.replace(/[ \t\r\f\v]+/g, ' ').replace(/ $/, '');
     else if (o.ignoreTrailingSpace) body = body.replace(/[ \t\r\f\v]+$/, '');
     return body + nl;
   }
 
+  // Tabs to spaces at 8-column stops (diff -t and -E).
+  function expandTabs(text) {
+    var out = '', col = 0;
+    Array.from(text).forEach(function (ch) {
+      if (ch === '\t') { var next = (Math.floor(col / 8) + 1) * 8; out += ' '.repeat(next - col); col = next; }
+      else { out += ch; col++; }
+    });
+    return out;
+  }
   // Groups changes into hunks with `context` lines around them.
   function diffHunks(changes, lengthA, lengthB, context) {
     var hunks = [];
@@ -6742,9 +7056,59 @@
     });
     if (!changes.length) return '';
     function body(r) { return r.charAt(r.length - 1) === '\n' ? r.slice(0, -1) : r; }
-    function line(prefix, r) { return prefix + body(r) + '\n' + (r.charAt(r.length - 1) === '\n' ? '' : '\\ No newline at end of file\n'); }
+    function line(prefix, r) {
+      var content = o.expandTabs ? expandTabs(body(r)) : body(r);
+      // -T: the marker is followed by a tab so the text lines up.
+      if (o.initialTab) prefix = prefix.replace(/ $/, '') + '\t';
+      return prefix + content + '\n' + (r.charAt(r.length - 1) === '\n' ? '' : '\\ No newline at end of file\n');
+    }
     function range(a, b) { return a === b ? String(a) : a + ',' + b; }
     var out = '';
+    if (o.format === 'ed') {
+      // An ed script, last change first so line numbers stay valid.
+      changes.slice().reverse().forEach(function (c) {
+        var del = c.i2 > c.i1, add = c.j2 > c.j1;
+        out += (del ? range(c.i1 + 1, c.i2) : String(c.i1)) + (del && add ? 'c' : del ? 'd' : 'a') + '\n';
+        if (add) { recB.slice(c.j1, c.j2).forEach(function (r) { out += body(r) + '\n'; }); out += '.\n'; }
+      });
+      return out;
+    }
+    if (o.format === 'rcs') {
+      changes.forEach(function (c) {
+        if (c.i2 > c.i1) out += 'd' + (c.i1 + 1) + ' ' + (c.i2 - c.i1) + '\n';
+        if (c.j2 > c.j1) { out += 'a' + c.i2 + ' ' + (c.j2 - c.j1) + '\n'; recB.slice(c.j1, c.j2).forEach(function (r) { out += r; }); }
+      });
+      return out;
+    }
+    if (o.format === 'ifdef' || o.format === 'lines') {
+      // GNU line and group formats; -D NAME is a preset of them.
+      var lf = o.lineFormats || {}, gf = o.groupFormats || {};
+      function fmtLine(format, r) {
+        return format.replace(/%(%|l|L|c'(.)')/g, function (_, d, ch) { return d === '%' ? '%' : d === 'l' ? body(r) : d === 'L' ? (r.charAt(r.length - 1) === '\n' ? r : r + '\n') : ch; });
+      }
+      function lines(kind, from, to, recs) { return recs.slice(from, to).map(function (r) { return fmtLine(lf[kind] != null ? lf[kind] : '%l\n', r); }).join(''); }
+      function group(format, c) {
+        return format.replace(/%(%|<|>|=|c'(.)')/g, function (_, d, ch) {
+          if (d === '%') return '%';
+          if (d === '<') return lines('old', c.i1, c.i2, recA);
+          if (d === '>') return lines('new', c.j1, c.j2, recB);
+          if (d === '=') return lines('unchanged', c.i1, c.i2, recA);
+          return ch;
+        });
+      }
+      var name = o.ifdef, defaults = o.format === 'ifdef'
+        ? { old: '#ifndef ' + name + '\n%<#endif /* ! ' + name + ' */\n', new: '#ifdef ' + name + '\n%>#endif /* ' + name + ' */\n', changed: '#ifndef ' + name + '\n%<#else /* ' + name + ' */\n%>#endif /* ' + name + ' */\n', unchanged: '%=' }
+        : { old: '%<', new: '%>', changed: '%<%>', unchanged: '%=' };
+      // Old- and new-only groups fall back to --changed-group-format.
+      function groupFormat(kind) { return gf[kind] != null ? gf[kind] : (kind === 'old' || kind === 'new') && gf.changed != null ? gf.changed : defaults[kind]; }
+      var at = 0;
+      changes.concat([{ i1: recA.length, i2: recA.length, j1: recB.length, j2: recB.length, end: true }]).forEach(function (c) {
+        if (c.i1 > at) out += group(groupFormat('unchanged'), { i1: at, i2: c.i1 });
+        if (!c.end) out += group(groupFormat(c.i2 > c.i1 && c.j2 > c.j1 ? 'changed' : c.i2 > c.i1 ? 'old' : 'new'), c);
+        at = c.i2;
+      });
+      return out;
+    }
     if (o.format === 'normal') {
       changes.forEach(function (c) {
         var del = c.i2 > c.i1, add = c.j2 > c.j1;
@@ -6782,6 +7146,8 @@
         var line = '', col = 0;
         if (l != null) { var h = halfLine(l); line += h.text; col = h.col; }
         if (mark === '|' && hasNewline(l) !== hasNewline(r)) mark = hasNewline(l) ? '/' : '\\';
+        // --left-column: common lines show only the left side, marked (.
+        if (mark === ' ' && o.leftColumn) { mark = '('; r = null; }
         if (mark !== ' ') { line += tabTo(col, sepCol) + mark; col = sepCol + 1; }
         if (r != null) { if (col < col2) line += tabTo(col, col2); line += halfLine(r).text; }
         out += line + '\n';
@@ -6840,24 +7206,38 @@
     return out;
   }
 
-  utility('diff', { usageCode: 2, usage: '[OPTION]... FILES' }, async function (ctx) {
+  utility('diff', { usageCode: 2, usage: '[OPTION]... FILES', tryPrefix: true }, async function (ctx) {
     var o = getopt(ctx.args, {
       flags: 'abBcdeEfhHiNnpqrsStTuwyZ', params: 'CUWxXDFIlLS', numeric: true,
-      long: { text: 'a', 'ignore-space-change': 'b', 'ignore-blank-lines': 'B', context: { key: 'C', arg: 'optional' }, unified: { key: 'U', arg: 'optional' }, 'ignore-case': 'i', 'ignore-all-space': 'w', 'ignore-trailing-space': 'Z', 'strip-trailing-cr': 'cr', brief: 'q', 'report-identical-files': 's', 'new-file': 'N', 'unidirectional-new-file': 'P', recursive: 'r', 'side-by-side': 'y', width: { key: 'W', arg: true }, 'suppress-common-lines': 'scl', label: { key: 'L', arg: true }, normal: 'normal', exclude: { key: 'x', arg: true }, 'exclude-from': { key: 'X', arg: true }, color: { key: 'color', arg: 'optional' }, minimal: 'd', 'expand-tabs': 't', 'initial-tab': 'T', 'show-c-function': 'p', 'speed-large-files': 'H', 'starting-file': { key: 'S', arg: true }, 'no-dereference': 'nd', 'from-file': { key: 'from', arg: true }, 'to-file': { key: 'to', arg: true } }
+      long: { 'ignore-tab-expansion': 'E', ed: 'e', rcs: 'n', ifdef: { key: 'D', arg: true }, 'left-column': 'lc', 'horizon-lines': { key: 'horizon', arg: true },
+        'line-format': { key: 'lf', arg: true }, 'old-line-format': { key: 'olf', arg: true }, 'new-line-format': { key: 'nlf', arg: true }, 'unchanged-line-format': { key: 'ulf', arg: true },
+        'old-group-format': { key: 'ogf', arg: true }, 'new-group-format': { key: 'ngf', arg: true }, 'changed-group-format': { key: 'cgf', arg: true }, 'unchanged-group-format': { key: 'ugf', arg: true },
+        text: 'a', 'ignore-space-change': 'b', 'ignore-blank-lines': 'B', context: { key: 'C', arg: 'optional' }, unified: { key: 'U', arg: 'optional' }, 'ignore-case': 'i', 'ignore-all-space': 'w', 'ignore-trailing-space': 'Z', 'strip-trailing-cr': 'cr', brief: 'q', 'report-identical-files': 's', 'new-file': 'N', 'unidirectional-new-file': 'P', recursive: 'r', 'side-by-side': 'y', width: { key: 'W', arg: true }, 'suppress-common-lines': 'scl', label: { key: 'L', arg: true }, normal: 'normal', exclude: { key: 'x', arg: true }, 'exclude-from': { key: 'X', arg: true }, color: { key: 'color', arg: 'optional' }, minimal: 'd', 'expand-tabs': 't', 'initial-tab': 'T', 'show-c-function': 'p', 'speed-large-files': 'H', 'starting-file': { key: 'S', arg: true }, 'no-dereference': 'nd', 'from-file': { key: 'from', arg: true }, 'to-file': { key: 'to', arg: true } }
     });
     var formatKey = o.last(['c', 'C', 'u', 'U', 'y', 'normal', 'q', 'e', 'n', '#']);
     var context = 3;
     o.list.forEach(function (p) { if ((p[0] === 'C' || p[0] === 'U') && p[1] !== true) context = Number(p[1]); if (p[0] === '#') context = Number(p[1]); });
     if (isNaN(context) || context < 0) throw new UsageError('invalid context length ' + quoteName(o.get('C') || o.get('U')));
-    var format = { c: 'context', C: 'context', u: 'unified', U: 'unified', y: 'side', '#': o.has('c') ? 'context' : 'unified' }[formatKey] || 'normal';
-    if (o.has('e')) { ctx.error('ed script output (-e) is not supported by bash.js'); return 2; }
+    var format = { c: 'context', C: 'context', u: 'unified', U: 'unified', y: 'side', e: 'ed', n: 'rcs', '#': o.has('c') ? 'context' : 'unified' }[formatKey] || 'normal';
+    var lineFormats = {}, groupFormats = {};
+    if (o.get('lf') != null) lineFormats.old = lineFormats.new = lineFormats.unchanged = o.get('lf');
+    [['olf', 'old'], ['nlf', 'new'], ['ulf', 'unchanged']].forEach(function (p) { if (o.get(p[0]) != null) lineFormats[p[1]] = o.get(p[0]); });
+    [['ogf', 'old'], ['ngf', 'new'], ['cgf', 'changed'], ['ugf', 'unchanged']].forEach(function (p) { if (o.get(p[0]) != null) groupFormats[p[1]] = o.get(p[0]); });
+    if (o.get('D') != null) format = 'ifdef';
+    else if (Object.keys(lineFormats).length || Object.keys(groupFormats).length) format = 'lines';
     var labels = o.all('L'), excludes = o.all('x');
-    var opts = { ignoreCase: o.has('i'), ignoreAllSpace: o.has('w'), ignoreSpaceChange: o.has('b'), ignoreTrailingSpace: o.has('Z'), stripCr: o.has('cr'), ignoreBlankLines: o.has('B'), context: context, format: format, width: o.get('W') ? Number(o.get('W')) : 130, suppressCommon: o.has('scl') };
-    var operands = o.operands.slice();
-    if (o.get('from') != null) operands.unshift(o.get('from'));
-    if (o.get('to') != null) operands.push(o.get('to'));
-    if (operands.length < 2) throw new UsageError(operands.length ? 'missing operand after ' + quoteName(operands[0]) : 'missing operand');
-    if (operands.length > 2) throw new UsageError('extra operand ' + quoteName(operands[2]));
+    var opts = { ignoreCase: o.has('i'), ignoreAllSpace: o.has('w'), ignoreSpaceChange: o.has('b'), ignoreTrailingSpace: o.has('Z'), ignoreTabExpansion: o.has('E'), stripCr: o.has('cr'), ignoreBlankLines: o.has('B'), context: context, format: format, width: o.get('W') ? Number(o.get('W')) : 130, suppressCommon: o.has('scl'),
+      expandTabs: o.has('t'), initialTab: o.has('T'), leftColumn: o.has('lc'), ifdef: o.get('D'), lineFormats: lineFormats, groupFormats: groupFormats };
+    var operands = o.operands.slice(), pairs;
+    // --from-file=F compares F with each operand; --to-file=F each operand with F.
+    if (o.get('from') != null) pairs = operands.map(function (x) { return [o.get('from'), x]; });
+    else if (o.get('to') != null) pairs = operands.map(function (x) { return [x, o.get('to')]; });
+    else {
+      if (operands.length < 2) throw new UsageError(operands.length ? 'missing operand after ' + quoteName(operands[0]) : 'missing operand');
+      if (operands.length > 2) throw new UsageError('extra operand ' + quoteName(operands[2]));
+      pairs = [operands];
+    }
+    if (!pairs.length) throw new UsageError('missing operand');
     var optionWords = ctx.args.filter(function (a) { return o.operands.indexOf(a) < 0; });
     var out = '', status = 0;
     async function load(name) {
@@ -6874,7 +7254,9 @@
     async function compareFiles(nameA, nameB, a, b, header) {
       if (!a || !b) {
         if (!o.has('N') && !(o.has('P') && !a)) {
-          ctx.error((a ? nameB : nameA) + ': No such file or directory'); status = 2; return;
+          if (!a) ctx.error(nameA + ': No such file or directory');
+          if (!b) ctx.error(nameB + ': No such file or directory');
+          status = 2; return;
         }
         a = a || { text: '', st: null }; b = b || { text: '', st: null };
       }
@@ -6897,9 +7279,10 @@
       out += text;
       status = Math.max(status, 1);
     }
-    async function compareDirs(dirA, dirB) {
-      var namesA = (await ctx.vfs.readDir(ctx.resolve(dirA))).map(function (e) { return e.name; });
-      var namesB = (await ctx.vfs.readDir(ctx.resolve(dirB))).map(function (e) { return e.name; });
+    async function compareDirs(dirA, dirB, missingA, missingB) {
+      // With -N a directory missing on one side compares as an empty one.
+      var namesA = missingA ? [] : (await ctx.vfs.readDir(ctx.resolve(dirA))).map(function (e) { return e.name; });
+      var namesB = missingB ? [] : (await ctx.vfs.readDir(ctx.resolve(dirB))).map(function (e) { return e.name; });
       var all = Array.from(new Set(namesA.concat(namesB))).sort(compareBytes)
         .filter(function (name) { return !excludes.some(function (g) { return globTest(g, name); }); });
       for (var i = 0; i < all.length; i++) {
@@ -6908,6 +7291,7 @@
         if (!inA || !inB) {
           if (o.has('N') || (o.has('P') && !inA)) {
             var existing = await load(inA ? pathA : pathB);
+            if (existing && existing.dir && o.has('r')) { await compareDirs(pathA, pathB, !inA, !inB); continue; }
             if (existing && existing.dir) { out += 'Only in ' + (inA ? dirA : dirB) + ': ' + name + '\n'; status = Math.max(status, 1); continue; }
             await compareFiles(pathA, pathB, inA ? existing : null, inB ? existing : null, 'diff ' + optionWords.join(' ') + ' ' + pathA + ' ' + pathB + '\n');
             continue;
@@ -6927,19 +7311,37 @@
         await compareFiles(pathA, pathB, a, b, o.has('q') ? '' : 'diff ' + optionWords.join(' ').replace(/^\s*/, '') + (optionWords.length ? ' ' : '') + pathA + ' ' + pathB + '\n');
       }
     }
-    var nameA = operands[0], nameB = operands[1];
-    var a = await load(nameA), b = await load(nameB);
-    if (a && b && a.dir && b.dir) await compareDirs(nameA, nameB);
-    else {
-      // A directory operand compares against the file of the same name inside it.
-      if (a && a.dir && b) { nameA = nameA.replace(/\/$/, '') + '/' + posixBasename(nameB); a = await load(nameA); }
-      else if (b && b.dir && a) { nameB = nameB.replace(/\/$/, '') + '/' + posixBasename(nameA); b = await load(nameB); }
-      await compareFiles(nameA, nameB, a, b, '');
+    for (var pi = 0; pi < pairs.length; pi++) {
+      var nameA = pairs[pi][0], nameB = pairs[pi][1];
+      var a = await load(nameA), b = await load(nameB);
+      if (a && b && a.dir && b.dir) await compareDirs(nameA, nameB);
+      else {
+        // A directory operand compares against the file of the same name inside it.
+        if (a && a.dir && b) { nameA = nameA.replace(/\/$/, '') + '/' + posixBasename(nameB); a = await load(nameA); }
+        else if (b && b.dir && a) { nameB = nameB.replace(/\/$/, '') + '/' + posixBasename(nameA); b = await load(nameB); }
+        await compareFiles(nameA, nameB, a, b, '');
+      }
     }
     ctx.stdout.write(out);
     return status;
   });
 
+  // Parses an ed script as diff -e writes it (N[,M]a/c/d with text ended by
+  // "."). Returns the commands, or null when the text is not one.
+  function parseEdScript(text) {
+    var all = lines(text), commands = [];
+    for (var i = 0; i < all.length; i++) {
+      var m = /^(\d+)(?:,(\d+))?([acd])$/.exec(all[i]);
+      if (!m) return null;
+      var c = { from: Number(m[1]), to: m[2] ? Number(m[2]) : Number(m[1]), op: m[3], text: [] };
+      if (c.op !== 'd') {
+        while (++i < all.length && all[i] !== '.') c.text.push(all[i]);
+        if (i >= all.length) return null;
+      }
+      commands.push(c);
+    }
+    return commands.length ? commands : null;
+  }
   // Parses a patch into file patches: { oldName, newName, hunks, header }.
   // Hunk lines are { type: ' ' | '-' | '+', text, eol }.
   function parsePatch(text) {
@@ -6974,6 +7376,14 @@
             i++;
           }
           if (i < all.length && all[i].charAt(0) === '\\') { markNoEol(hunk.lines); i++; }
+          if (seenOld < hunk.oldCount || seenNew < hunk.newCount) {
+            // GNU fills a hunk cut short at the end of input with blank
+            // context lines (diff output can lose their leading space);
+            // anything else is a malformed patch.
+            if (i >= all.length && hunk.oldCount - seenOld === hunk.newCount - seenNew) {
+              while (seenOld < hunk.oldCount) { hunk.lines.push({ type: ' ', text: '', eol: true }); seenOld++; seenNew++; }
+            } else hunk.malformed = i >= all.length ? { line: all.length, text: ' \n' } : { line: i + 1, text: all[i].replace(/\r?\n?$/, '\n') };
+          }
           file.hunks.push(hunk);
         }
         files.push(file);
@@ -7046,12 +7456,47 @@
     var strip = o.get('p') != null ? Number(o.get('p')) : null, fuzzMax = o.get('F') != null ? Number(o.get('F')) : 2;
     var dryRun = o.has('dry'), silent = o.has('s'), reverse = o.has('R'), loose = o.has('l');
     var out = '', status = 0, baseDir = o.get('d') != null ? ctx.resolve(o.get('d')) : ctx.cwd;
+    // Without -t/-f GNU "asks", reads no answer and takes the default.
+    var batch = o.has('t') || o.has('f');
+    // -V / VERSION_CONTROL: numbered (NAME.~N~), existing, or simple backups.
+    var versionControl = o.get('V') || ctx.env.VERSION_CONTROL || 'existing';
+    async function backupName(name) {
+      var suffix = o.get('z') || ctx.env.SIMPLE_BACKUP_SUFFIX || '.orig';
+      if (o.get('z') != null || /^(simple|never)$/.test(versionControl)) return name + suffix;
+      var entries = [];
+      try { entries = await ctx.vfs.readDir(resolve(dirname(name) === '.' && name.indexOf('/') < 0 ? '.' : dirname(name))); } catch (_) {}
+      var base = posixBasename(name), highest = 0;
+      entries.forEach(function (e) { var m = e.name.slice(0, base.length) === base && /^\.~(\d+)~$/.exec(e.name.slice(base.length)); if (m) highest = Math.max(highest, Number(m[1])); });
+      if (/^(numbered|t)$/.test(versionControl) || highest) return name + '.~' + (highest + 1) + '~';
+      return name + suffix;
+    }
     function say(text) { if (!silent) out += text; }
     function resolve(name) { return resolvePath(baseDir, name); }
     var patchText;
     var patchSource = o.get('i') != null ? o.get('i') : o.operands[1];
     try { patchText = patchSource != null ? await ctx.readFile(patchSource) : ctx.stdin.readAll(); }
     catch (e) { ctx.error("**** Can't open patch file " + patchSource + ' : ' + errorReason(e)); return 2; }
+    // An ed script (diff -e): GNU hands it to ed; bash.js applies it itself.
+    var edCommands = parseEdScript(patchText);
+    if (edCommands && (o.has('e') || o.operands[0] != null)) {
+      if (o.operands[0] == null) { ctx.error('**** ed scripts need the file to patch as an operand'); return 2; }
+      var edName = o.operands[0], edPath = resolve(edName), edText;
+      try { edText = await ctx.vfs.readFile(edPath); } catch (e) { ctx.error('**** Can\'t open file ' + edName + ' : ' + errorReason(e)); return 2; }
+      var edLines = records(edText);
+      edCommands.forEach(function (c) {
+        var added = c.text.map(function (t) { return t + '\n'; });
+        if (c.op === 'a') edLines.splice.apply(edLines, [c.from, 0].concat(added));
+        else edLines.splice.apply(edLines, [c.from - 1, c.to - c.from + 1].concat(c.op === 'c' ? added : []));
+      });
+      say((dryRun ? 'checking file ' : 'patching file ') + edName + '\n');
+      if (!dryRun) {
+        if (o.has('b')) await ctx.vfs.writeFile(resolve(await backupName(edName)), edText);
+        if (o.get('o') === '-') ctx.stdout.write(edLines.join(''));
+        else await ctx.vfs.writeFile(o.get('o') != null ? ctx.resolve(o.get('o')) : edPath, edLines.join(''));
+      }
+      (o.get('o') === '-' ? ctx.stderr : ctx.stdout).write(out);
+      return 0;
+    }
     var files = parsePatch(patchText);
     if (!files.length || files.every(function (f) { return !f.hunks.length && !f.git.created && !f.git.deleted; })) {
       if (patchText.trim()) { ctx.error('**** Only garbage was found in the patch input.'); return 2; }
@@ -7142,7 +7587,9 @@
     for (var f = 0; f < files.length; f++) {
       var file = files[f], name = await chooseTarget(file);
       if (!name) {
-        say("can't find file to patch at input line " + file.startLine + '\nPerhaps you should have used the -p or --strip option?\nThe text leading up to this was:\n--------------------------\n' + file.header.map(function (h) { return '|' + h.replace(/\n$/, '') + '\n'; }).join('') + '--------------------------\nNo file to patch.  Skipping patch.\n' + file.hunks.length + ' out of ' + file.hunks.length + ' hunk' + (file.hunks.length === 1 ? '' : 's') + ' ignored\n');
+        // GNU names the line of the first hunk.
+        var atLine = file.hunks.length && file.hunks[0].startLine ? file.hunks[0].startLine : file.startLine;
+        say("can't find file to patch at input line " + atLine + '\nPerhaps you should have used the -p or --strip option?\nThe text leading up to this was:\n--------------------------\n' + file.header.map(function (h) { return '|' + h.replace(/\n$/, '') + '\n'; }).join('') + '--------------------------\n' + (batch ? 'No file to patch.  Skipping patch.\n' : 'File to patch: \nSkip this patch? [y] \nSkipping patch.\n') + file.hunks.length + ' out of ' + file.hunks.length + ' hunk' + (file.hunks.length === 1 ? '' : 's') + ' ignored\n');
         status = Math.max(status, 1);
         continue;
       }
@@ -7150,11 +7597,25 @@
       var path = resolve(name), st = await ctx.vfs.stat(path), originalText = st && st.type === 'file' ? await ctx.vfs.readFile(path) : '';
       if (st && st.type === 'dir') { ctx.error('**** ' + name + ' is not a regular file -- can\'t patch'); status = 2; continue; }
       var deleting = (!reverse && (file.newName === '/dev/null' || file.git.deleted)) || (reverse && file.oldName === '/dev/null');
+      var creates = !reverse && (file.oldName === '/dev/null' || file.git.created || (file.hunks.length && file.hunks.every(function (h) { return h.oldCount === 0 && h.oldStart === 0; })));
+      if (creates && st && originalText !== '' && !o.has('f')) {
+        var hunkCount = file.hunks.length;
+        say('The next patch would create the file ' + name + ',\nwhich already exists!  ' + (o.has('N') ? 'Skipping patch.\n' : 'Assume -R? [n] \nApply anyway? [n] \nSkipping patch.\n') +
+          hunkCount + ' out of ' + hunkCount + ' hunk' + (hunkCount === 1 ? '' : 's') + ' ignored' + (dryRun ? '' : ' -- saving rejects to file ' + name + '.rej') + '\n');
+        if (!dryRun) await ctx.vfs.writeFile(resolve(name + '.rej'), rejectText(file, file.hunks));
+        status = Math.max(status, 1);
+        continue;
+      }
       say((dryRun ? 'checking file ' : 'patching file ') + (o.get('o') != null && !dryRun ? o.get('o') + ' (read from ' + name + ')' : name) + '\n');
       var input = records(originalText).map(function (r) { return { text: r.replace(/\n$/, ''), eol: /\n$/.test(r) }; });
       var output = [], state = { inOffset: 0, lastFrozen: 0 }, failed = [], ignored = false, mismatch = false;
       for (var h = 0; h < file.hunks.length; h++) {
         var hunk = file.hunks[h], side = hunkSides(hunk, false), where = 0, fuzz;
+        if (hunk.malformed) {
+          (o.get('o') === '-' ? ctx.stderr : ctx.stdout).write(out);
+          ctx.error('**** malformed patch at line ' + hunk.malformed.line + ': ' + hunk.malformed.text);
+          return 2;
+        }
         for (fuzz = 0; fuzz <= maxFuzzFor(side); fuzz++) {
           where = locateHunk(input, side, fuzz, state);
           if (!where && fuzz === 0 && h === 0 && !o.has('f')) {
@@ -7204,7 +7665,7 @@
       }
       if (dryRun) continue;
       // GNU keeps a backup when any hunk needed fuzz or an offset, or failed.
-      if ((o.has('b') || ((mismatch || failed.length) && !o.has('nobk') && !o.has('posix'))) && st) await ctx.vfs.writeFile(resolve(name + (o.get('z') || '.orig')), originalText);
+      if ((o.has('b') || ((mismatch || failed.length) && !o.has('nobk') && !o.has('posix'))) && st) await ctx.vfs.writeFile(resolve(await backupName(name)), originalText);
       var outName = o.get('o');
       if (outName != null) {
         if (outName === '-') ctx.stdout.write(result);
@@ -7215,7 +7676,8 @@
       if (!st) await ctx.vfs.mkdir(dirname(path), { parents: true });
       await ctx.vfs.writeFile(path, result);
     }
-    ctx.stdout.write(out);
+    // With -o - the patched text owns stdout; messages go to stderr.
+    (o.get('o') === '-' ? ctx.stderr : ctx.stdout).write(out);
     return status;
   });
 

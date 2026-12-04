@@ -221,9 +221,9 @@ sh.setEnv('K', 'v');</code></pre>
   env: {},                     // initial environment
   now: () => new Date(),       // clock for `date`
   timezone: 'UTC',             // timezone for `date`
-  maxLoopIterations: 100000,   // safety guard on loops
-  maxOutputBytes: 16 * 1024 * 1024,
-  maxCallDepth: 200,           // function/subshell recursion guard
+  maxLoopIterations: 1000000,  // safety guard on loops (shell, sed and awk)
+  maxOutputBytes: 16 * 1024 * 1024, // cap on what one exec() writes
+  maxCallDepth: 1000,          // function/subshell recursion guard
   signal: abortSignal,         // AbortSignal to cancel execution
   strict: false                // throw on unsupported syntax
 });</code></pre>
@@ -320,7 +320,8 @@ if (r.wrote) console.log('this command modified the filesystem');</code></pre>
     <tr><td>syntax error</td><td><code>bash: syntax error near unexpected token 'x'</code></td><td>2</td></tr>
     <tr><td>missing file</td><td><code>cat: x: No such file or directory</code></td><td>1</td></tr>
     <tr><td>unsupported feature</td><td><code>bash: &lt;feature&gt;: not supported by bash.js</code></td><td>2</td></tr>
-    <tr><td>abort signal</td><td>stops between commands</td><td>130</td></tr>
+    <tr><td>abort signal</td><td>stops between commands and loop iterations</td><td>130</td></tr>
+    <tr><td>output limit (<code>maxOutputBytes</code>)</td><td><code>bash: output limit (N bytes) exceeded</code></td><td>1</td></tr>
   </tbody>
 </table></div>
 <p><code>exec()</code> never rejects unless <code>strict: true</code>. Internal bugs are reported as <code>bash.js: internal error: …</code> with exit 70.</p>

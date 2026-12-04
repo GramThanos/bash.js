@@ -1,6 +1,6 @@
 'use strict';
 // Records golden expectations by running every case in real GNU bash.
-// Usage: node test/golden/record.js [suite...]   (suites: cases, engines;
+// Usage: node test/golden/record.js [suite...]   (suites: the keys of SUITES;
 //        default: all). Set BASH_PATH to choose the bash binary.
 // Needs bash with GNU coreutils, findutils and grep (Git Bash, Linux, WSL).
 const fs = require('fs');
@@ -9,7 +9,11 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const bash = process.env.BASH_PATH || (process.platform === 'win32' ? 'C:\\Program Files\\Git\\usr\\bin\\bash.exe' : 'bash');
-const SUITES = { cases: 'expected.json', engines: 'engines.expected.json', shell: 'shell.expected.json' };
+const SUITES = {
+  cases: 'expected.json', engines: 'engines.expected.json', shell: 'shell.expected.json',
+  'more-shell': 'more-shell.expected.json', 'more-sed': 'more-sed.expected.json', 'more-awk': 'more-awk.expected.json',
+  'more-search': 'more-search.expected.json', 'more-diff': 'more-diff.expected.json'
+};
 
 function writeTree(root, TREE) {
   Object.keys(TREE).forEach((rel) => {
