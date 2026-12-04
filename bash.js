@@ -13,9 +13,12 @@
 
   var VERSION = '1.0.1';
 
+  var NOT_NORMAL_PATH = /\/\/|\/\.{1,2}(?:\/|$)|.\/$/;
   function normalizePath(path) {
     var input = String(path || '/');
     var absolute = input.charAt(0) === '/';
+    // Already normal: absolute, no `//`, `.` or `..` component, no trailing `/`.
+    if (absolute && !NOT_NORMAL_PATH.test(input)) return input;
     var parts = [];
     input.split('/').forEach(function (part) {
       if (!part || part === '.') return;
@@ -53,7 +56,11 @@
   var GLOB_UNMARK = { '\u0014': '*', '\u0015': '?', '\u0016': '[', '\u0017': ']' };
   function markQuoted(ch) { return QUOTED_MARKERS[ch] || ch; }
   function markGlob(text) { return String(text).replace(/[*?[\]]/g, function (ch) { return QUOTED_MARKERS[ch]; }); }
-  function unmarkGlob(text) { return String(text).replace(/[\u0014-\u0017]/g, function (ch) { return GLOB_UNMARK[ch]; }); }
+  var GLOB_MARKER_TEST = /[\u0014-\u0017]/, GLOB_MARKER_ALL = /[\u0014-\u0017]/g;
+  function unmarkGlob(text) { text = String(text); return GLOB_MARKER_TEST.test(text) ? text.replace(GLOB_MARKER_ALL, function (ch) { return GLOB_UNMARK[ch]; }) : text; }
+  // Literal `$`, backtick, `~`, `{`, `}` markers restored at the end of expansion.
+  var LITERAL_UNMARK = { '\u0004': '$', '\u0018': '`', '\u0005': '~', '\u0006': '{', '\u0007': '}' };
+  var LITERAL_MARKER_TEST = /[\u0004-\u0007\u0018]/, LITERAL_MARKER_ALL = /[\u0004-\u0007\u0018]/g;
   // Marks text produced by a substitution so the expansion pass that follows
   // treats `$`, backticks, braces and tilde in it as literal characters.
   function protectLiteral(text) {
@@ -790,6 +797,13 @@
     return { type: 'Script', body: body };
   }
 
+  var ARITH_PRECEDENCE = { ',':1, '=':2, '+=':2, '-=':2, '*=':2, '/=':2, '%=':2, '<<=':2, '>>=':2, '&=':2, '^=':2, '|=':2, '?':3, '||':4, '&&':5, '|':6, '^':7, '&':8, '==':9, '!=':9, '<':10, '<=':10, '>':10, '>=':10, '<<':11, '>>':11, '+':12, '-':12, '*':13, '/':13, '%':13, '**':15 };
+  // Operators longest-first (including pairs), as one sticky alternation.
+  var ARITH_OPERATOR = new RegExp(Object.keys(ARITH_PRECEDENCE).concat(['++', '--', '!', '~', '(', ')', ':'])
+    .sort(function (a, b) { return b.length - a.length; })
+    .map(function (op) { return op.replace(/[|^$*+?()\\]/g, '\\$&'); }).join('|'), 'y');
+  var ARITH_WORD = /0[xX][0-9a-fA-F]+|[0-9]+(?:#[0-9a-zA-Z@_]*)?|\$?[A-Za-z_][A-Za-z0-9_]*/y, ARITH_SPACE = /\s+/y;
+  var ARITH_UNARY = ['+', '-', '!', '~', '++', '--'];
   function arithmetic(source, env, depth) {
     depth = depth || 0;
     // Variables are evaluated recursively (x=y, y=x+1); bash caps the depth.
@@ -837,22 +851,22 @@
       if (raw.length > 1 && raw[0] === '0') { if (/[89]/.test(raw)) badConstant('value too great for base', raw); return BigInt('0o' + raw.slice(1)); }
       return BigInt(raw);
     }
-     var originalEnv = env, workingEnv = Object.assign({}, env), evaluating = true;
+     // Writes go to an overlay, committed only if the whole expression
+     // succeeds; reads fall through to the caller's variables.
+     var originalEnv = env, workingEnv = Object.create(env), evaluating = true;
     env = workingEnv;
      function value(name) { if (!evaluating) return 0n; var x = String(env[name] == null ? '0' : env[name]); return x.trim() ? arithmeticLiteral(x.trim()) : 0n; }
     function arithmeticLiteral(x) { if (/^0[xX][0-9a-fA-F]+$/.test(x) || /^[0-9]+$/.test(x)) return num(x); return arithmetic(x, env, depth + 1); }
-    var prec = { ',':1, '=':2, '+=':2, '-=':2, '*=':2, '/=':2, '%=':2, '<<=':2, '>>=':2, '&=':2, '^=':2, '|=':2, '?':3, '||':4, '&&':5, '|':6, '^':7, '&':8, '==':9, '!=':9, '<':10, '<=':10, '>':10, '>=':10, '<<':11, '>>':11, '+':12, '-':12, '*':13, '/':13, '%':13, '**':15 };
-    var ops = Object.keys(prec).concat(['++','--','!','~','(',')',':']).sort((a,b)=>b.length-a.length);
-    // Re-tokenize operators longest-first (including pairs).
+    var prec = ARITH_PRECEDENCE;
     at=0;
-     while(pos<source.length) { var ch=source[pos]; if(/\s/.test(ch)){pos++;continue;} var mm=source.slice(pos).match(/^(0[xX][0-9a-fA-F]+|[0-9]+(?:#[0-9a-zA-Z@_]*)?|\$?[A-Za-z_][A-Za-z0-9_]*)/); if(mm){tokens.push({type:/^[0-9]/.test(mm[0])?'num':'id',value:mm[0].replace(/^\$/,''),start:pos});pos+=mm[0].length;continue;} var op=ops.find(x=>source.slice(pos,pos+x.length)===x); if(!op) fail('arithmetic syntax error: invalid arithmetic operator', source.slice(pos)); tokens.push({type:'op',value:op,start:pos});pos+=op.length; }
+     while(pos<source.length) { ARITH_SPACE.lastIndex=pos; if(ARITH_SPACE.test(source)){pos=ARITH_SPACE.lastIndex;continue;} ARITH_WORD.lastIndex=pos; var mm=ARITH_WORD.exec(source); if(mm){var w=mm[0], c0=w.charCodeAt(0);tokens.push({type:c0>=48&&c0<=57?'num':'id',value:c0===36?w.slice(1):w,start:pos});pos+=w.length;continue;} ARITH_OPERATOR.lastIndex=pos; var om=ARITH_OPERATOR.exec(source); if(!om) fail('arithmetic syntax error: invalid arithmetic operator', source.slice(pos)); var op=om[0]; tokens.push({type:'op',value:op,start:pos});pos+=op.length; }
     tokens.push({type:'eof',start:source.length}); at=0;
     function expression(min) {
       var t=take(), left, name;
       if(t.type==='num') { constantEnd=t.start+t.value.length; left={v:num(t.value)}; constantEnd=null; }
       else if(t.type==='id') { name=t.value; left={v:value(name),name:name}; }
       else if(t.value==='(') { left=expression(1); if(peek().value!==')') fail("missing `)'", tokenText(peek())); take(); }
-       else if(['+','-','!','~','++','--'].includes(t.value)) { left=expression(16); var un=t.value; if(un==='++'||un==='--'){if(evaluating&&!left.name) throw new SyntaxError('invalid lvalue'); if(evaluating){left.v+=un==='++'?1n:-1n;env[left.name]=String(left.v);}} else left={v:!evaluating?0n:un==='+'?left.v:un==='-'?-left.v:un==='!'?(left.v?0n:1n):~left.v}; }
+       else if(ARITH_UNARY.indexOf(t.value)>=0) { left=expression(16); var un=t.value; if(un==='++'||un==='--'){if(evaluating&&!left.name) throw new SyntaxError('invalid lvalue'); if(evaluating){left.v+=un==='++'?1n:-1n;env[left.name]=String(left.v);}} else left={v:!evaluating?0n:un==='+'?left.v:un==='-'?-left.v:un==='!'?(left.v?0n:1n):~left.v}; }
       else fail('arithmetic syntax error: operand expected', tokenText(t));
        if(peek().value==='++'||peek().value==='--'){var post=take().value;if(evaluating&&!left.name)throw new SyntaxError('invalid lvalue');var old=left.v;if(evaluating)env[left.name]=String(old+(post==='++'?1n:-1n));left={v:old};}
        while(true){var op=peek().value, p=prec[op];if(!p||p<min)break;take();if(op==='?'){var chooseYes=!!left.v, wasEvaluating=evaluating;evaluating=wasEvaluating&&chooseYes;var yes=expression(1);if(peek().value!==':')fail("`:' expected for conditional expression", tokenText(peek()));take();evaluating=wasEvaluating&&!chooseYes;var no=expression(p);evaluating=wasEvaluating;left={v:chooseYes?yes.v:no.v};continue;} var wasEval=evaluating;if(op==='&&'&&!left.v||op==='||'&&left.v)evaluating=false;var operandTok=peek(), right=expression(p+(rightAssociative(op)?0:1));evaluating=wasEval; var a=left.v,b=right.v,z;
@@ -868,14 +882,14 @@
       } return left;
     }
       function calculate(op,a,b){switch(op){case '+':return a+b;case '-':return a-b;case '*':return a*b;case '/':if(!b)throw new Error('division by 0');return a/b;case '%':if(!b)throw new Error('division by 0');return a%b;case '**':if(b<0n)throw new Error('exponent less than 0');return a**b;case '<<':return a<<b;case '>>':return a>>b;case '<':return a<b?1n:0n;case '<=':return a<=b?1n:0n;case '>':return a>b?1n:0n;case '>=':return a>=b?1n:0n;case '==':return a===b?1n:0n;case '!=':return a!==b?1n:0n;case '&':return a&b;case '|':return a|b;case '^':return a^b;case '&&':return a&&b?1n:0n;case '||':return a||b?1n:0n;}}
-     var result=expression(1);if(peek().type!=='eof')fail('arithmetic syntax error in expression', tokenText(peek())); Object.keys(workingEnv).forEach(function(k){ originalEnv[k]=workingEnv[k]; }); env=originalEnv; return String(result.v);
+     var result=expression(1);if(peek().type!=='eof')fail('arithmetic syntax error in expression', tokenText(peek())); Object.keys(workingEnv).forEach(function(k){ originalEnv[k]=workingEnv[k]; }); /* own keys: the writes */ env=originalEnv; return String(result.v);
   }
   // Implements the field-splitting stage (pathname expansion is not yet
   // implemented). IFS whitespace collapses; other IFS chars delimit fields.
   function splitFields(value, ifs) {
     if (!ifs) return value === '' ? [] : [value];
-    var whitespace = Array.from(ifs).filter(function (c) { return /[ \t\n]/.test(c); }).join('');
-    var nonwhite = Array.from(ifs).filter(function (c) { return !/[ \t\n]/.test(c); }).join('');
+    var whitespace = '', nonwhite = '';
+    for (var k = 0; k < ifs.length; k++) { var ic = ifs[k]; if (ic === ' ' || ic === '\t' || ic === '\n') whitespace += ic; else nonwhite += ic; }
     var fields = [], field = '', started = false, i = 0;
     while (i < value.length) {
       var c = value[i];
@@ -928,7 +942,12 @@
   // options: { dotglob, nocase, globstar } (the shopt options of those names).
   async function expandGlob(pattern, vfs, cwd, options) {
     options = options || {};
-    if (!/[?*[]/.test(pattern)) return null;
+    // Like bash, a `[` with no `]` after it is not a pattern (so `[` as the
+    // test command never reads the directory).
+    if (!/[?*]/.test(pattern)) {
+      var open = pattern.indexOf('[');
+      if (open < 0 || !/[\]\u0017]/.test(pattern.slice(open + 1))) return null;
+    }
     var absolute = pattern.charAt(0) === '/', trailingSlash = /\/$/.test(pattern);
     var parts = pattern.split('/').filter(Boolean);
     var paths = [{ abs: absolute ? '/' : cwd, shown: absolute ? '/' : '' }];
@@ -1072,6 +1091,7 @@
         return { prefix: markerPrefix, substitutions: [], processSubstitutions: [] };
         }
         var escapedPrefix = markerPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        var commandMarkerRe = new RegExp(escapedPrefix + 'C(\\d+)\\u0011', 'g');
         var commandMarker = function (index) { return markerPrefix + 'C' + index + '\u0011'; };
         var processMarker = function (index) { return markerPrefix + 'P' + index + '\u0011'; };
         async function substitute(source) {
@@ -1281,6 +1301,7 @@
           command = await substitute(command);
         async function resolveSubstitutions(text) {
           var source = String(text);
+          if (source.indexOf(markerPrefix) < 0) return source;
           var re = new RegExp(escapedPrefix + '([CP])(\\d+)\\u0011', 'g'), match, result = '', last = 0;
           while ((match = re.exec(source))) {
             result += source.slice(last, match.index);
@@ -1566,6 +1587,7 @@
          }
          // Replaces $name, $1, $@, ${...} (with nested braces) in a string.
          function expandParams(part) {
+           if (part.indexOf('$') < 0) return part;
            var out = '', i = 0;
            while (i < part.length) {
              var c = part[i];
@@ -1604,8 +1626,9 @@
                 if (!which && whole.charAt(1) && whole.charAt(1) !== '/') return t;
                 return which === '+' ? (env.PWD || env.cwd || cwd) : which === '-' ? (env.OLDPWD || '') : (env.HOME || '');
               });
-              return expandParams(part).replace(new RegExp(escapedPrefix + 'C(\\d+)\\u0011', 'g'), function (_, n) { return substitutions[Number(n)] || ''; })
-                .replace(/\u0004/g, '$').replace(/\u0018/g, '`').replace(/\u0005/g, '~').replace(/\u0006/g, '{').replace(/\u0007/g, '}');
+              part = expandParams(part);
+              if (part.indexOf(markerPrefix) >= 0) part = part.replace(commandMarkerRe, function (_, n) { return substitutions[Number(n)] || ''; });
+              return LITERAL_MARKER_TEST.test(part) ? part.replace(LITERAL_MARKER_ALL, function (ch) { return LITERAL_UNMARK[ch]; }) : part;
             });
             return expanded.length === 1 ? expanded[0] : expanded;
           }
@@ -3929,10 +3952,12 @@
     var status = await forEachInput(ctx, o.operands, function (text, name) {
       // GNU sizes columns by the input files; a pipe or device counts as 7 wide.
       if (name === '-' && !ctx.stdin.regularFile) usesStdin = true;
-      var counts = { l: 0, w: 0, m: Array.from(text).length, c: toBytes(text).length, L: 0 };
-      counts.l = (text.match(/\n/g) || []).length;
-      counts.w = (text.match(/[^\s]+/g) || []).length;
-      lines(text).forEach(function (line) {
+      // Byte counts size the columns, so they are always taken; the
+      // costlier counts only when asked for.
+      var counts = { l: 0, w: 0, m: want.m ? Array.from(text).length : 0, c: toBytes(text).length, L: 0 };
+      for (var nl = text.indexOf('\n'); nl >= 0; nl = text.indexOf('\n', nl + 1)) counts.l++;
+      if (want.w) counts.w = (text.match(/[^\s]+/g) || []).length;
+      if (want.L) lines(text).forEach(function (line) {
         var width = 0;
         Array.from(line).forEach(function (ch) { width = ch === '\t' ? width + 8 - (width % 8) : width + 1; });
         if (width > counts.L) counts.L = width;
@@ -4056,44 +4081,64 @@
       }
       return end > start ? line.slice(start, end) : '';
     }
-    function compareWith(a, b, opts) {
-      if (opts.indexOf('b') >= 0) { a = a.replace(/^[ \t]+/, ''); b = b.replace(/^[ \t]+/, ''); }
-      if (opts.indexOf('d') >= 0) { a = a.replace(/[^A-Za-z0-9 \t]/g, ''); b = b.replace(/[^A-Za-z0-9 \t]/g, ''); }
-      if (opts.indexOf('i') >= 0) { a = a.replace(/[^\x20-\x7e]/g, ''); b = b.replace(/[^\x20-\x7e]/g, ''); }
-      if (opts.indexOf('f') >= 0) { a = a.toUpperCase(); b = b.toUpperCase(); }
-      var r;
-      if (opts.indexOf('n') >= 0) r = numericPrefix(a) - numericPrefix(b);
-      else if (opts.indexOf('g') >= 0) {
-        var x = parseFloat(a), y = parseFloat(b);
-        if (isNaN(x) || isNaN(y)) r = isNaN(x) ? (isNaN(y) ? 0 : -1) : 1; else r = x - y;
+    // Each line's keys are normalized (and numbers parsed) once, not on
+    // every comparison.
+    function keyMode(opts) {
+      return { b: opts.indexOf('b') >= 0, d: opts.indexOf('d') >= 0, i: opts.indexOf('i') >= 0, f: opts.indexOf('f') >= 0, r: opts.indexOf('r') >= 0,
+        kind: opts.indexOf('n') >= 0 ? 'n' : opts.indexOf('g') >= 0 ? 'g' : opts.indexOf('h') >= 0 ? 'h' : opts.indexOf('M') >= 0 ? 'M' : opts.indexOf('V') >= 0 ? 'V' : '' };
+    }
+    function keyValue(s, m) {
+      if (m.b) s = s.replace(/^[ \t]+/, '');
+      if (m.d) s = s.replace(/[^A-Za-z0-9 \t]/g, '');
+      if (m.i) s = s.replace(/[^\x20-\x7e]/g, '');
+      if (m.f) s = s.toUpperCase();
+      switch (m.kind) {
+        case 'n': return numericPrefix(s);
+        case 'g': return parseFloat(s);
+        case 'h': return humanValue(s);
+        case 'M': return monthIndex(s);
+        default: return s;
       }
-      else if (opts.indexOf('h') >= 0) r = humanValue(a) - humanValue(b);
-      else if (opts.indexOf('M') >= 0) r = monthIndex(a) - monthIndex(b);
-      else if (opts.indexOf('V') >= 0) r = versionCompare(a, b);
+    }
+    function compareValues(a, b, m) {
+      var r;
+      if (m.kind === 'g') { if (isNaN(a) || isNaN(b)) r = isNaN(a) ? (isNaN(b) ? 0 : -1) : 1; else r = a - b; }
+      else if (m.kind === 'V') r = versionCompare(a, b);
+      else if (m.kind) r = a - b;
       else r = compareBytes(a, b);
       r = r < 0 ? -1 : r > 0 ? 1 : 0;
-      return opts.indexOf('r') >= 0 ? -r : r;
+      return m.r ? -r : r;
+    }
+    var globalMode = keyMode(globalOpts), keyModes = keys.map(function (k) { return keyMode(k.opts); });
+    function prepare(line, index) {
+      var values = [];
+      if (!keys.length) values.push(keyValue(line, globalMode));
+      else for (var k = 0; k < keys.length; k++) values.push(keyValue(extract(line, keys[k]), keyModes[k]));
+      return { line: line, index: index, values: values };
     }
     var stable = o.has('s'), unique = o.has('u'), reverseAll = globalOpts.indexOf('r') >= 0;
     function compareKeys(a, b) {
-      if (!keys.length) return compareWith(a, b, globalOpts);
+      if (!keys.length) return compareValues(a.values[0], b.values[0], globalMode);
       for (var i = 0; i < keys.length; i++) {
-        var r = compareWith(extract(a, keys[i]), extract(b, keys[i]), keys[i].opts);
+        var r = compareValues(a.values[i], b.values[i], keyModes[i]);
         if (r) return r;
       }
       return 0;
     }
+    var lastResort = keys.length || globalOpts.replace(/[rb]/g, '') !== '';
     function compare(a, b) {
       var r = compareKeys(a, b);
       if (r || stable || unique) return r;
       // Last-resort comparison of whole lines (bytewise; reversed with -r).
-      if (!keys.length && globalOpts.replace(/[rb]/g, '') === '') return 0;
-      var last = compareBytes(a, b);
+      if (!lastResort) return 0;
+      var last = compareBytes(a.line, b.line);
       return reverseAll ? -last : last;
     }
     if (o.has('c') || o.has('C')) {
+      var previous = items.length ? prepare(items[0], 0) : null;
       for (var i = 1; i < items.length; i++) {
-        var r = compare(items[i - 1], items[i]);
+        var current = prepare(items[i], i), r = compare(previous, current);
+        previous = current;
         if (r > 0 || (unique && r === 0)) {
           if (!o.has('C') && o.get('c') !== 'quiet' && o.get('c') !== 'silent') ctx.error(displayInput(o.operands[0] || '-').replace('standard input', '-') + ':' + (i + 1) + ': disorder: ' + items[i]);
           return 1;
@@ -4101,10 +4146,10 @@
       }
       return 0;
     }
-    var indexed = items.map(function (line, index) { return { line: line, index: index }; });
-    indexed.sort(function (x, y) { return compare(x.line, y.line) || x.index - y.index; });
+    var indexed = items.map(prepare);
+    indexed.sort(function (x, y) { return compare(x, y) || x.index - y.index; });
+    if (unique) indexed = indexed.filter(function (rec, i) { return i === 0 || compareKeys(indexed[i - 1], rec) !== 0; });
     var sorted = indexed.map(function (x) { return x.line; });
-    if (unique) sorted = sorted.filter(function (line, i) { return i === 0 || compareKeys(sorted[i - 1], line) !== 0; });
     var output = sorted.map(function (line) { return line + recordSep; }).join('');
     if (o.get('o') != null) { await ctx.vfs.writeFile(ctx.resolve(o.get('o')), output); return 0; }
     ctx.stdout.write(output);

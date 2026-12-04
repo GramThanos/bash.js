@@ -179,3 +179,9 @@ test('case modification honours its pattern; @A @K @a transforms', async () => {
   r = await run('v=abc; echo ${v@A} ${v@K} ${v@a}.; declare -i n=3; echo ${n@A}; a=(x); echo ${a@a}');
   assert.equal(r.stdout, "v='abc' 'abc' .\ndeclare -i n='3'\na\n");
 });
+
+test('a [ with no closing ] is not a glob pattern, so nullglob keeps it', async () => {
+  const r = await run('shopt -s nullglob; [ 1 = 1 ] && echo ok; echo a[ "[x" [*]');
+  assert.equal(r.stdout, 'ok\na[ [x\n');
+  assert.equal(r.stderr, '');
+});
