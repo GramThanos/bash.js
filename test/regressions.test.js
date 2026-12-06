@@ -185,3 +185,48 @@ test('a [ with no closing ] is not a glob pattern, so nullglob keeps it', async 
   assert.equal(r.stdout, 'ok\na[ [x\n');
   assert.equal(r.stderr, '');
 });
+
+test('names of JavaScript object members are ordinary shell, sed and awk names', async () => {
+  let r = await run('echo "[$constructor][${#toString}][$hasOwnProperty]" $((toString + 1)); __proto__=v; constructor=c; echo $__proto__ $constructor');
+  assert.equal(r.stdout, '[][0][] 1\nv c\n');
+  assert.equal(r.env.__proto__, 'v');
+  assert.equal(r.env.constructor, 'c');
+  r = await run('f() { local toString=1; echo $toString; }; f; echo "[$toString]"; echo $(( 1 constructor 2 ))');
+  assert.equal(r.stdout, '1\n[]\n');
+  assert.match(r.stderr, /arithmetic syntax error in expression \(error token is "constructor 2 "\)/);
+  r = await run("printf 'a\n' | sed ':toString; b constructor'; echo rc=$?");
+  assert.equal(r.stdout, 'rc=4\n');
+  assert.match(r.stderr, /can't find label for jump to `constructor'/);
+  r = await run("awk 'function toString(x) { return x * 2 } BEGIN { print toString(4) }'; awk 'BEGIN { print constructor(1) }'; echo rc=$?");
+  assert.equal(r.stdout, '8\nrc=2\n');
+  assert.match(r.stderr, /function `constructor' not defined/);
+  r = await run('find . -regextype constructor; echo rc=$?');
+  assert.equal(r.stdout, 'rc=1\n');
+  assert.match(r.stderr, /Unknown regular expression type 'constructor'/);
+});
+
+test('arithmetic reads and writes array elements', async () => {
+  let r = await run('a=(10 20 30); i=0; echo $(( a[1] + ${#a[@]} )) $(( a[i+1] * 2 )) $(( a[-1] )) $((a))');
+  assert.equal(r.stdout, '23 40 30 10\n');
+  r = await run('a=(10 20 30); (( a[1] += 5, a[3] = 7 )); i=0; (( a[i++]++ )); echo "${a[@]} i=$i"; let "a[0]=99"; [[ a[0] -eq 99 ]] && echo yes');
+  assert.equal(r.stdout, '11 25 30 7 i=1\nyes\n');
+  r = await run('declare -A m=([x]=4); (( m[y] = m[x] * 2 )); echo ${m[y]}; x=5; echo $(( x[0] )) $(( x[1] )); (( b[2] = 4 )); echo ${b[2]} ${#b[@]}');
+  assert.equal(r.stdout, '8\n5 0\n4 1\n');
+  // A skipped branch does not evaluate its subscript; a failed expression assigns nothing.
+  r = await run('a=(1); i=0; echo $(( 0 && a[i++] )) $i');
+  assert.equal(r.stdout, '0 0\n');
+  const { shell } = shellWith({ '/w': { type: 'dir', entries: [] } });
+  r = await shell.exec('a=(1 2); echo $(( a[0] = 5, 1 / 0 )); echo after');
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /division by 0/);
+  assert.equal((await shell.exec('echo ${a[0]}')).stdout, '1\n');
+  r = await run('a=(1 2); s=0; for ((j = 0; j < ${#a[@]}; j++)); do s=$(( s + a[j] )); done; echo $s; echo $(( a[-9] ))');
+  assert.equal(r.stdout, '3\n');
+  assert.match(r.stderr, /a\[-9\]: bad array subscript/);
+});
+
+test('arithmetic on variables holding negative numbers or expressions', async () => {
+  const r = await run("y=-2; echo $((++y)) $((y - 1)) $((y--)) $y; e='2+3'; echo $((e * 2)); w=x; x=3; echo $((w + 1)) $((w * 2))");
+  assert.equal(r.stdout, '-1 -2 -1 -2\n10\n4 6\n');
+  assert.equal(r.stderr, '');
+});

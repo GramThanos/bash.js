@@ -31,6 +31,33 @@
     return result || (absolute ? '/' : '.');
   }
 
+  // Tables keyed by names from the command line (variables, sed labels, awk
+  // functions) inherit nothing, so names such as `constructor` or
+  // `__proto__` are ordinary keys rather than JavaScript members. Their
+  // prototype is an empty object without a prototype: unlike
+  // Object.create(null) tables, V8 keeps these in its fast object mode, and
+  // the shell copies its variables for many commands.
+  function NameTable() {}
+  NameTable.prototype = Object.create(null);
+  function nameTable(entries) {
+    var table = new NameTable(), keys = entries ? Object.keys(entries) : [];
+    for (var i = 0; i < keys.length; i++) table[keys[i]] = entries[keys[i]];
+    return table;
+  }
+  // A plain-object copy of a name table, for the public API. `__proto__` is
+  // defined as an own key (assigning it would set the prototype instead).
+  function plainObject(table) {
+    var object = {}, keys = Object.keys(table);
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      if (key === '__proto__') Object.defineProperty(object, key, { value: table[key], enumerable: true, writable: true, configurable: true });
+      else object[key] = table[key];
+    }
+    return object;
+  }
+  // table[key] for a fixed lookup table, ignoring inherited members.
+  function lookup(table, key) { return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined; }
+
   function resolvePath(cwd, path) {
     path = String(path == null ? '' : path);
     return normalizePath(path.charAt(0) === '/' ? path : normalizePath(cwd || '/') + '/' + path);
@@ -797,20 +824,77 @@
     return { type: 'Script', body: body };
   }
 
-  var ARITH_PRECEDENCE = { ',':1, '=':2, '+=':2, '-=':2, '*=':2, '/=':2, '%=':2, '<<=':2, '>>=':2, '&=':2, '^=':2, '|=':2, '?':3, '||':4, '&&':5, '|':6, '^':7, '&':8, '==':9, '!=':9, '<':10, '<=':10, '>':10, '>=':10, '<<':11, '>>':11, '+':12, '-':12, '*':13, '/':13, '%':13, '**':15 };
+  var ARITH_PRECEDENCE = nameTable({ ',':1, '=':2, '+=':2, '-=':2, '*=':2, '/=':2, '%=':2, '<<=':2, '>>=':2, '&=':2, '^=':2, '|=':2, '?':3, '||':4, '&&':5, '|':6, '^':7, '&':8, '==':9, '!=':9, '<':10, '<=':10, '>':10, '>=':10, '<<':11, '>>':11, '+':12, '-':12, '*':13, '/':13, '%':13, '**':15 });
   // Operators longest-first (including pairs), as one sticky alternation.
   var ARITH_OPERATOR = new RegExp(Object.keys(ARITH_PRECEDENCE).concat(['++', '--', '!', '~', '(', ')', ':'])
     .sort(function (a, b) { return b.length - a.length; })
     .map(function (op) { return op.replace(/[|^$*+?()\\]/g, '\\$&'); }).join('|'), 'y');
   var ARITH_WORD = /0[xX][0-9a-fA-F]+|[0-9]+(?:#[0-9a-zA-Z@_]*)?|\$?[A-Za-z_][A-Za-z0-9_]*/y, ARITH_SPACE = /\s+/y;
   var ARITH_UNARY = ['+', '-', '!', '~', '++', '--'];
-  function arithmetic(source, env, depth) {
+  // The variables one arithmetic evaluation sees. Writes are kept aside and
+  // committed to the parent (the shell's variables, or an enclosing
+  // evaluation) only when the whole expression succeeds. `arrays` is the
+  // session's access to array elements (see arith() in createSession); a
+  // write is keyed by its slot: `name`, or `name[key]` for an element.
+  function ArithScope(parent, arrays) { this.parent = parent; this.arrays = arrays; this.writes = new Map(); }
+  function arithSlot(name, key) { return key == null ? name : name + '[' + key + ']'; }
+  ArithScope.prototype.get = function (name, key) {
+    var slot = arithSlot(name, key), scope = this;
+    for (; scope instanceof ArithScope; scope = scope.parent) if (scope.writes.has(slot)) return scope.writes.get(slot).value;
+    if (key == null) return scope[name];
+    return this.arrays ? this.arrays.get(name, key) : undefined;
+  };
+  ArithScope.prototype.set = function (name, key, value) {
+    this.writes.set(arithSlot(name, key), { name: name, key: key, value: value });
+  };
+  ArithScope.prototype.commit = function () {
+    var parent = this.parent, arrays = this.arrays;
+    this.writes.forEach(function (write, slot) {
+      if (parent instanceof ArithScope) parent.writes.set(slot, write);
+      else if (write.key == null) parent[write.name] = write.value;
+      else arrays.set(write.name, write.key, write.value);
+    });
+  };
+  function arithCalculate(op, a, b) {
+    switch (op) {
+      case '+': return a + b;
+      case '-': return a - b;
+      case '*': return a * b;
+      case '/': if (!b) throw new Error('division by 0'); return a / b;
+      case '%': if (!b) throw new Error('division by 0'); return a % b;
+      case '**': if (b < 0n) throw new Error('exponent less than 0'); return a ** b;
+      case '<<': return a << b;
+      case '>>': return a >> b;
+      case '<': return a < b ? 1n : 0n;
+      case '<=': return a <= b ? 1n : 0n;
+      case '>': return a > b ? 1n : 0n;
+      case '>=': return a >= b ? 1n : 0n;
+      case '==': return a === b ? 1n : 0n;
+      case '!=': return a !== b ? 1n : 0n;
+      case '&': return a & b;
+      case '|': return a | b;
+      case '^': return a ^ b;
+      case '&&': return a && b ? 1n : 0n;
+      case '||': return a || b ? 1n : 0n;
+    }
+  }
+  // `=`, `+=`, `<<=`, ... (but not the comparisons `==`, `!=`, `<=`, `>=`).
+  function arithAssignment(op) { return op.charAt(op.length - 1) === '=' && op !== '==' && op !== '!=' && op !== '<=' && op !== '>='; }
+  // Assignments and `**` group right-to-left; everything else left-to-right.
+  function arithRightAssociative(op) { return op === '**' || arithAssignment(op); }
+
+  // Evaluates a bash arithmetic expression with BigInt semantics and returns
+  // the result as a decimal string. `env` is the shell's variables (or an
+  // enclosing ArithScope); `arrays` gives access to array elements.
+  function arithmetic(source, env, depth, arrays) {
     depth = depth || 0;
     // Variables are evaluated recursively (x=y, y=x+1); bash caps the depth.
     if (depth > 1024) throw new SyntaxError('expression recursion level exceeded');
-    var tokens = [], pos = 0, at = 0;
-    // Assignments and `**` group right-to-left; comparisons left-to-right.
-    function rightAssociative(op) { return op === '**' || (op.charAt(op.length - 1) === '=' && ['==', '!=', '<=', '>='].indexOf(op) < 0); }
+    var scope = new ArithScope(env, env instanceof ArithScope ? env.arrays : arrays || null);
+    var tokens = [], at = 0, evaluating = true;
+    // bash names the expression up to the end of a bad constant.
+    var constantEnd = null;
+
     function peek() { return tokens[at]; }
     function take() { return tokens[at++]; }
     // bash's error reports name the expression and an "error token": the text
@@ -819,22 +903,22 @@
       if (tok && tok.type === 'eof') tok = tokens.length > 1 ? tokens[tokens.length - 2] : null;
       return tok ? source.slice(tok.start) : '';
     }
-    function fail(reason, token, Kind) {
-      var e = new (Kind || SyntaxError)(reason);
+    function fail(reason, token) {
+      var e = new SyntaxError(reason);
       e.arith = { expr: source, reason: reason, token: token };
       throw e;
     }
-        // bash names the expression up to the end of the bad constant.
-    var constantEnd = null;
-    function badConstant(reason, raw) { var e = new SyntaxError(reason); e.arith = { expr: constantEnd == null ? raw : source.slice(0, constantEnd).trim(), reason: reason, token: raw }; throw e; }
+    function badConstant(reason, raw) {
+      var e = new SyntaxError(reason);
+      e.arith = { expr: constantEnd == null ? raw : source.slice(0, constantEnd).trim(), reason: reason, token: raw };
+      throw e;
+    }
     function num(raw) {
-      var n;
       if (raw.indexOf('#') >= 0) {
-        var p = raw.split('#'), base = Number(p[0]);
-        if (p.length !== 2 || !/^\d+$/.test(p[0]) || base < 2 || base > 64) badConstant('invalid arithmetic base', raw);
-        if (!p[1]) badConstant('invalid integer constant', raw);
-        n = 0n;
-        for (var c of p[1]) {
+        var parts = raw.split('#'), base = Number(parts[0]), n = 0n;
+        if (parts.length !== 2 || !/^\d+$/.test(parts[0]) || base < 2 || base > 64) badConstant('invalid arithmetic base', raw);
+        if (!parts[1]) badConstant('invalid integer constant', raw);
+        for (var c of parts[1]) {
           var code = c.charCodeAt(0), d;
           if (code >= 48 && code <= 57) d = code - 48;
           else if (code >= 97 && code <= 122) d = code - 87;
@@ -848,41 +932,157 @@
         return n;
       }
       if (/^0[xX]/.test(raw)) return BigInt(raw);
-      if (raw.length > 1 && raw[0] === '0') { if (/[89]/.test(raw)) badConstant('value too great for base', raw); return BigInt('0o' + raw.slice(1)); }
+      if (raw.length > 1 && raw[0] === '0') {
+        if (/[89]/.test(raw)) badConstant('value too great for base', raw);
+        return BigInt('0o' + raw.slice(1));
+      }
       return BigInt(raw);
     }
-     // Writes go to an overlay, committed only if the whole expression
-     // succeeds; reads fall through to the caller's variables.
-     var originalEnv = env, workingEnv = Object.create(env), evaluating = true;
-    env = workingEnv;
-     function value(name) { if (!evaluating) return 0n; var x = String(env[name] == null ? '0' : env[name]); return x.trim() ? arithmeticLiteral(x.trim()) : 0n; }
-    function arithmeticLiteral(x) { if (/^0[xX][0-9a-fA-F]+$/.test(x) || /^[0-9]+$/.test(x)) return num(x); return arithmetic(x, env, depth + 1); }
-    var prec = ARITH_PRECEDENCE;
-    at=0;
-     while(pos<source.length) { ARITH_SPACE.lastIndex=pos; if(ARITH_SPACE.test(source)){pos=ARITH_SPACE.lastIndex;continue;} ARITH_WORD.lastIndex=pos; var mm=ARITH_WORD.exec(source); if(mm){var w=mm[0], c0=w.charCodeAt(0);tokens.push({type:c0>=48&&c0<=57?'num':'id',value:c0===36?w.slice(1):w,start:pos});pos+=w.length;continue;} ARITH_OPERATOR.lastIndex=pos; var om=ARITH_OPERATOR.exec(source); if(!om) fail('arithmetic syntax error: invalid arithmetic operator', source.slice(pos)); var op=om[0]; tokens.push({type:'op',value:op,start:pos});pos+=op.length; }
-    tokens.push({type:'eof',start:source.length}); at=0;
-    function expression(min) {
-      var t=take(), left, name;
-      if(t.type==='num') { constantEnd=t.start+t.value.length; left={v:num(t.value)}; constantEnd=null; }
-      else if(t.type==='id') { name=t.value; left={v:value(name),name:name}; }
-      else if(t.value==='(') { left=expression(1); if(peek().value!==')') fail("missing `)'", tokenText(peek())); take(); }
-       else if(ARITH_UNARY.indexOf(t.value)>=0) { left=expression(16); var un=t.value; if(un==='++'||un==='--'){if(evaluating&&!left.name) throw new SyntaxError('invalid lvalue'); if(evaluating){left.v+=un==='++'?1n:-1n;env[left.name]=String(left.v);}} else left={v:!evaluating?0n:un==='+'?left.v:un==='-'?-left.v:un==='!'?(left.v?0n:1n):~left.v}; }
-      else fail('arithmetic syntax error: operand expected', tokenText(t));
-       if(peek().value==='++'||peek().value==='--'){var post=take().value;if(evaluating&&!left.name)throw new SyntaxError('invalid lvalue');var old=left.v;if(evaluating)env[left.name]=String(old+(post==='++'?1n:-1n));left={v:old};}
-       while(true){var op=peek().value, p=prec[op];if(!p||p<min)break;take();if(op==='?'){var chooseYes=!!left.v, wasEvaluating=evaluating;evaluating=wasEvaluating&&chooseYes;var yes=expression(1);if(peek().value!==':')fail("`:' expected for conditional expression", tokenText(peek()));take();evaluating=wasEvaluating&&!chooseYes;var no=expression(p);evaluating=wasEvaluating;left={v:chooseYes?yes.v:no.v};continue;} var wasEval=evaluating;if(op==='&&'&&!left.v||op==='||'&&left.v)evaluating=false;var operandTok=peek(), right=expression(p+(rightAssociative(op)?0:1));evaluating=wasEval; var a=left.v,b=right.v,z;
-         try {
-         if(!evaluating)z=0n; else if(op===',')z=b; else if(op==='='){if(!left.name)fail('attempted assignment to non-variable', source.slice(operandTok.start-1));env[left.name]=String(b);z=b;}
-         else if(op.endsWith('=')&&op!=='=='&&op!=='!='&&op!=='<='&&op!=='>='){if(!left.name)fail('attempted assignment to non-variable', source.slice(operandTok.start-op.length));var basic=op.slice(0,-1);z=calculate(basic,a,b);env[left.name]=String(z);}
-         else z=calculate(op,a,b);left=op===','?{v:z,name:right.name}: {v:z};
-         } catch (ce) {
-           // Division reports the divisor's text; other errors the lookahead.
-           if (!ce.arith && !(ce instanceof SyntaxError)) ce.arith = { expr: source, reason: ce.message, token: ce.message === 'division by 0' ? source.slice(operandTok.start) : tokenText(peek()) };
-           throw ce;
-         }
-      } return left;
+
+    // ---- tokens: numbers, names (with an optional [subscript]), operators ----
+    function subscriptEnd(open) {
+      for (var i = open, nesting = 0; i < source.length; i++) {
+        if (source[i] === '[') nesting++;
+        else if (source[i] === ']' && --nesting === 0) return i;
+      }
+      fail("arithmetic syntax error: missing `]'", source.slice(open));
     }
-      function calculate(op,a,b){switch(op){case '+':return a+b;case '-':return a-b;case '*':return a*b;case '/':if(!b)throw new Error('division by 0');return a/b;case '%':if(!b)throw new Error('division by 0');return a%b;case '**':if(b<0n)throw new Error('exponent less than 0');return a**b;case '<<':return a<<b;case '>>':return a>>b;case '<':return a<b?1n:0n;case '<=':return a<=b?1n:0n;case '>':return a>b?1n:0n;case '>=':return a>=b?1n:0n;case '==':return a===b?1n:0n;case '!=':return a!==b?1n:0n;case '&':return a&b;case '|':return a|b;case '^':return a^b;case '&&':return a&&b?1n:0n;case '||':return a||b?1n:0n;}}
-     var result=expression(1);if(peek().type!=='eof')fail('arithmetic syntax error in expression', tokenText(peek())); Object.keys(workingEnv).forEach(function(k){ originalEnv[k]=workingEnv[k]; }); /* own keys: the writes */ env=originalEnv; return String(result.v);
+    for (var pos = 0; pos < source.length;) {
+      ARITH_SPACE.lastIndex = pos;
+      if (ARITH_SPACE.test(source)) { pos = ARITH_SPACE.lastIndex; continue; }
+      ARITH_WORD.lastIndex = pos;
+      var word = ARITH_WORD.exec(source);
+      if (word) {
+        var text = word[0], first = text.charCodeAt(0);
+        var token = { type: first >= 48 && first <= 57 ? 'num' : 'id', value: first === 36 ? text.slice(1) : text, start: pos };
+        pos += text.length;
+        if (token.type === 'id' && source.charAt(pos) === '[') {
+          var close = subscriptEnd(pos);
+          token.subscript = source.slice(pos + 1, close);
+          pos = close + 1;
+        }
+        tokens.push(token);
+        continue;
+      }
+      ARITH_OPERATOR.lastIndex = pos;
+      var operator = ARITH_OPERATOR.exec(source);
+      if (!operator) fail('arithmetic syntax error: invalid arithmetic operator', source.slice(pos));
+      tokens.push({ type: 'op', value: operator[0], start: pos });
+      pos += operator[0].length;
+    }
+    tokens.push({ type: 'eof', start: source.length });
+
+    // ---- variables and array elements ----
+    // A reference names a variable (key null) or an array element. A plain
+    // name that is an array means its element 0, and so does name[0] of a
+    // variable that is not an array.
+    function reference(token) {
+      var name = token.value, arrays = scope.arrays, isArray = !!(arrays && arrays.isArray(name));
+      if (token.subscript == null) return { name: name, key: isArray ? '0' : null };
+      // A skipped branch (`0 && a[i++]`) does not evaluate the subscript.
+      if (!evaluating) return { name: name, key: null };
+      if (isArray && arrays.isAssoc(name)) return { name: name, key: token.subscript };
+      var subscript = token.subscript.trim() === '' ? '0' : token.subscript;
+      var index = Number(arithmetic(subscript, scope, depth + 1));
+      if (index < 0) {
+        // Negative indices count back from the end, as in ${a[-1]}.
+        index += arrays ? arrays.nextIndex(name) : 0;
+        if (index < 0) throw new FatalShellError(name + '[' + token.subscript + ']: bad array subscript', 1);
+      }
+      return { name: name, key: index === 0 && !isArray ? null : String(index) };
+    }
+    function read(ref) {
+      if (!evaluating) return 0n;
+      var value = scope.get(ref.name, ref.key);
+      value = String(value == null ? '0' : value).trim();
+      if (!value) return 0n;
+      // A variable's value is itself an expression (x=y, y='2+3').
+      if (/^0[xX][0-9a-fA-F]+$/.test(value) || /^[0-9]+$/.test(value)) return num(value);
+      return BigInt(arithmetic(value, scope, depth + 1));
+    }
+    function write(ref, value) { scope.set(ref.name, ref.key, String(value)); }
+
+    // ---- precedence climbing; each operand is { v: BigInt, ref?: lvalue } ----
+    function expression(min) {
+      var t = take(), left;
+      if (t.type === 'num') {
+        constantEnd = t.start + t.value.length;
+        left = { v: num(t.value) };
+        constantEnd = null;
+      } else if (t.type === 'id') {
+        var ref = reference(t);
+        left = { v: read(ref), ref: ref };
+      } else if (t.value === '(') {
+        left = expression(1);
+        if (peek().value !== ')') fail("missing `)'", tokenText(peek()));
+        take();
+      } else if (ARITH_UNARY.indexOf(t.value) >= 0) {
+        left = expression(16);
+        var unary = t.value;
+        if (unary === '++' || unary === '--') {
+          if (evaluating && !left.ref) throw new SyntaxError('invalid lvalue');
+          if (evaluating) { left.v += unary === '++' ? 1n : -1n; write(left.ref, left.v); }
+        } else {
+          left = { v: !evaluating ? 0n : unary === '+' ? left.v : unary === '-' ? -left.v : unary === '!' ? (left.v ? 0n : 1n) : ~left.v };
+        }
+      } else fail('arithmetic syntax error: operand expected', tokenText(t));
+
+      if (peek().value === '++' || peek().value === '--') {
+        var post = take().value;
+        if (evaluating && !left.ref) throw new SyntaxError('invalid lvalue');
+        var old = left.v;
+        if (evaluating) write(left.ref, old + (post === '++' ? 1n : -1n));
+        left = { v: old };
+      }
+
+      while (true) {
+        var op = peek().value, precedence = ARITH_PRECEDENCE[op];
+        if (!precedence || precedence < min) break;
+        take();
+        if (op === '?') {
+          // Only the chosen branch is evaluated (its side effects happen).
+          var chooseYes = !!left.v, wasEvaluating = evaluating;
+          evaluating = wasEvaluating && chooseYes;
+          var yes = expression(1);
+          if (peek().value !== ':') fail("`:' expected for conditional expression", tokenText(peek()));
+          take();
+          evaluating = wasEvaluating && !chooseYes;
+          var no = expression(precedence);
+          evaluating = wasEvaluating;
+          left = { v: chooseYes ? yes.v : no.v };
+          continue;
+        }
+        var outer = evaluating;
+        if ((op === '&&' && !left.v) || (op === '||' && left.v)) evaluating = false;
+        var operandToken = peek(), right = expression(precedence + (arithRightAssociative(op) ? 0 : 1));
+        evaluating = outer;
+        var result;
+        try {
+          if (!evaluating) result = 0n;
+          else if (op === ',') result = right.v;
+          else if (op === '=') {
+            if (!left.ref) fail('attempted assignment to non-variable', source.slice(operandToken.start - 1));
+            write(left.ref, right.v);
+            result = right.v;
+          } else if (arithAssignment(op)) {
+            if (!left.ref) fail('attempted assignment to non-variable', source.slice(operandToken.start - op.length));
+            result = arithCalculate(op.slice(0, -1), left.v, right.v);
+            write(left.ref, result);
+          } else result = arithCalculate(op, left.v, right.v);
+          left = op === ',' ? { v: result, ref: right.ref } : { v: result };
+        } catch (e) {
+          // Division reports the divisor's text; other errors the lookahead.
+          if (!e.arith && !(e instanceof SyntaxError)) e.arith = { expr: source, reason: e.message, token: e.message === 'division by 0' ? source.slice(operandToken.start) : tokenText(peek()) };
+          throw e;
+        }
+      }
+      return left;
+    }
+
+    var value = expression(1);
+    if (peek().type !== 'eof') fail('arithmetic syntax error in expression', tokenText(peek()));
+    scope.commit();
+    return String(value.v);
   }
   // Implements the field-splitting stage (pathname expansion is not yet
   // implemented). IFS whitespace collapses; other IFS chars delimit fields.
@@ -913,7 +1113,18 @@
     space: ' \\t\\n\\r\\f\\v', blank: ' \\t', xdigit: '0-9A-Fa-f',
     punct: '!-\\/:-@\\[-`{-~', cntrl: '\\x00-\\x1f\\x7f', print: '\\x20-\\x7e', graph: '\\x21-\\x7e'
   };
+  // Compiled patterns are cached: shell loops match the same ones repeatedly.
+  // The RegExps are not global, so sharing them keeps test() stateless.
+  var GLOB_REGEX_CACHE = new Map(), ANCHORED_GLOB_CACHE = new Map();
   function globRegex(pattern) {
+    var cached = GLOB_REGEX_CACHE.get(pattern);
+    if (cached) return cached;
+    if (GLOB_REGEX_CACHE.size >= 512) GLOB_REGEX_CACHE.clear();
+    cached = compileGlobRegex(pattern);
+    GLOB_REGEX_CACHE.set(pattern, cached);
+    return cached;
+  }
+  function compileGlobRegex(pattern) {
     var out = '^';
     for (var i = 0; i < pattern.length; i++) {
       var c = pattern[i];
@@ -1011,7 +1222,7 @@
   function createSession(config) {
     config = config || {};
     var cwd = resolvePath('/', config.cwd || '/');
-    var env = Object.assign({}, config.env || {});
+    var env = nameTable(config.env);
     env.PWD = cwd;
     // Child sessions ($(...), <(...), >(...)) share the parent's VFS so that
     // they see, and invalidate, the same read cache.
@@ -1331,7 +1542,7 @@
             if (substitutions[index + ':arithmetic'] !== undefined) {
               // Parameters ($1, ${x}) and nested $(...) expand before evaluation.
               var arithmeticSource = substitutions[index + ':arithmetic'];
-              try { output = arithmetic(unmarkGlob(String(expand(await resolveSubstitutions(arithmeticSource), { braces: false, tilde: false }))), env); }
+              try { output = arith(unmarkGlob(String(expand(await resolveSubstitutions(arithmeticSource), { braces: false, tilde: false })))); }
               catch (e) {
                 if (e instanceof FatalShellError) throw e;
                 // bash does not run the command: it abandons the rest of the
@@ -1386,7 +1597,7 @@
          function arrayKey(name, subscript) {
            var arr = shell.arrays.get(name);
            if (arr && arr.assoc) return unmarkGlob(expand(subscript, { braces: false }));
-           var n = Number(arithmetic(subscript.trim() === '' ? '0' : subscript, env));
+           var n = Number(arith(subscript.trim() === '' ? '0' : subscript));
            if (n < 0) {
              var keys = arr ? arrayKeys(arr) : [];
              n = (keys.length ? Number(keys[keys.length - 1]) + 1 : 0) + n;
@@ -1394,6 +1605,15 @@
            }
            return String(n);
          }
+         // Array elements as arithmetic sees them (a[i], m[key], a[-1]).
+         var arithArrays = {
+           isArray: function (name) { return shell.arrays.has(name); },
+           isAssoc: function (name) { var arr = shell.arrays.get(name); return !!(arr && arr.assoc); },
+           nextIndex: function (name) { var arr = shell.arrays.get(name), keys = arr ? arrayKeys(arr) : []; return keys.length ? Number(keys[keys.length - 1]) + 1 : 0; },
+           get: function (name, key) { var arr = shell.arrays.get(name); return arr ? arr.map.get(key) : undefined; },
+           set: function (name, key, value) { ensureArray(name).map.set(key, value); }
+         };
+         function arith(source) { return arithmetic(source, env, 0, arithArrays); }
          function arrayGet(name, subscript) {
            var arr = shell.arrays.get(name);
            var key = arrayKey(name, subscript);
@@ -1419,7 +1639,7 @@
          function assignVar(name, value, subscript, append) {
            if (isReadonly(name)) return false;
            value = String(value);
-           if (shell.integers.has(name)) value = arithmetic(append ? (getVar(name) || '0') + '+(' + value + ')' : value, env);
+           if (shell.integers.has(name)) value = arith(append ? (getVar(name) || '0') + '+(' + value + ')' : value);
            else if (append) value = (subscript != null ? (arrayGet(name, subscript) || '') : (getVar(name) || '')) + value;
            if (subscript != null) { var arr = ensureArray(name); arr.map.set(arrayKey(name, subscript), value); return true; }
            if (shell.arrays.has(name)) { shell.arrays.get(name).map.set(shell.arrays.get(name).assoc ? '0' : '0', value); return true; }
@@ -1455,8 +1675,18 @@
            var re = globRegex(pat).source;
            return re.slice(1, -1);
          }
+         // Whole-string matcher for a glob pattern (with quote markers).
+         function anchoredGlob(pattern, flags) {
+           var key = flags + '/' + pattern, re = ANCHORED_GLOB_CACHE.get(key);
+           if (!re) {
+             if (ANCHORED_GLOB_CACHE.size >= 512) ANCHORED_GLOB_CACHE.clear();
+             re = new RegExp('^(?:' + patternSource(pattern) + ')$', flags);
+             ANCHORED_GLOB_CACHE.set(key, re);
+           }
+           return re;
+         }
          function caseMatch(pattern, value) {
-           return new RegExp('^(?:' + patternSource(pattern) + ')$', shell.shopt.nocasematch ? 'i' : '').test(value);
+           return anchoredGlob(pattern, shell.shopt.nocasematch ? 'i' : '').test(value);
          }
          function quoteForQ(v) { return "'" + String(v).replace(/'/g, "'\\''") + "'"; }
          // The ${v@a} attribute letters bash.js tracks for a variable.
@@ -1488,16 +1718,16 @@
            if (c0 === ':') {
              // ${v:offset} / ${v:offset:length} (arithmetic, negative from the end)
              var parts = op.slice(1).split(':'), chars = Array.from(val);
-             var start = Number(arithmetic(parts[0].trim() || '0', env));
+             var start = Number(arith(parts[0].trim() || '0'));
              if (start < 0) start = Math.max(0, chars.length + start);
              if (parts.length < 2) return chars.slice(start).join('');
-             var len = Number(arithmetic(parts[1].trim() || '0', env));
+             var len = Number(arith(parts[1].trim() || '0'));
              return chars.slice(start, len < 0 ? chars.length + len : start + len).join('');
            }
            if (c0 === '#' || c0 === '%') {
              var long = c1 === c0, pat = op.slice(long ? 2 : 1);
              if (!pat) return val;
-             var re = new RegExp('^(?:' + patternSource(expandDefault(pat)) + ')$');
+             var re = anchoredGlob(expandDefault(pat), '');
              if (c0 === '#') {
                for (var i = long ? val.length : 0; long ? i >= 0 : i <= val.length; i += long ? -1 : 1) if (re.test(val.slice(0, i))) return val.slice(i);
              } else {
@@ -1519,7 +1749,7 @@
              // ${v^pat} ${v^^pat} ${v,pat} ${v,,pat}: only characters matching
              // the (single-character) pattern change; no pattern matches any.
              var all = c1 === c0, upper = c0 === '^', casePat = op.slice(all ? 2 : 1);
-             var caseRe = casePat ? new RegExp('^(?:' + patternSource(expandDefault(casePat)) + ')$') : null;
+             var caseRe = casePat ? anchoredGlob(expandDefault(casePat), '') : null;
              var chars = Array.from(val);
              for (var ci = 0; ci < (all ? chars.length : Math.min(1, chars.length)); ci++) {
                if (!caseRe || caseRe.test(chars[ci])) chars[ci] = upper ? chars[ci].toUpperCase() : chars[ci].toLowerCase();
@@ -1572,10 +1802,10 @@
              if (lengthOf) return String(values.length);
              if (op && op.charAt(0) === ':' && '-=?+'.indexOf(op.charAt(1)) < 0) {
                // ${@:start:len} slices the list; $@ slicing counts from $0.
-               var bounds = op.slice(1).split(':'), from = Number(arithmetic(bounds[0].trim() || '0', env));
+               var bounds = op.slice(1).split(':'), from = Number(arith(bounds[0].trim() || '0'));
                var list = (name === '@' || name === '*') && subscript == null ? ['bash'].concat(values) : values;
                if (from < 0) from = Math.max(0, list.length + from);
-               values = list.slice(from, bounds.length > 1 ? from + Number(arithmetic(bounds[1].trim() || '0', env)) : undefined);
+               values = list.slice(from, bounds.length > 1 ? from + Number(arith(bounds[1].trim() || '0')) : undefined);
                return values.join(subscript === '*' || name === '*' ? ifsJoiner() : ' ');
              }
              if (op && /^:?[-=?+]/.test(op)) return applyParamOp(name, values.length ? values.join(' ') : undefined, op, values.length > 0);
@@ -1686,10 +1916,10 @@
           var values = multiValues(name, ref === '@' ? null : '@');
           if (!op) return values;
           if (op.charAt(0) === ':' && '-=?+'.indexOf(op.charAt(1)) < 0) {
-            var bounds = op.slice(1).split(':'), from = Number(arithmetic(bounds[0].trim() || '0', env));
+            var bounds = op.slice(1).split(':'), from = Number(arith(bounds[0].trim() || '0'));
             var list = name === '@' ? ['bash'].concat(values) : values;
             if (from < 0) from = Math.max(0, list.length + from);
-            return list.slice(from, bounds.length > 1 ? from + Number(arithmetic(bounds[1].trim() || '0', env)) : undefined);
+            return list.slice(from, bounds.length > 1 ? from + Number(arith(bounds[1].trim() || '0')) : undefined);
           }
           if (/^:?[-=?+]/.test(op)) return values.length ? (op.replace(/^:/, '').charAt(0) === '+' ? [unmarkGlob(expandDefault(op.replace(/^:?\+/, '')))] : values) : (/^:?[-=]/.test(op) ? [unmarkGlob(expandDefault(op.replace(/^:?[-=]/, '')))] : []);
           return values.map(function (v) { return applyParamOp(name, v, op, true); });
@@ -1706,10 +1936,12 @@
           // Brace expansion applies to the whole word, before any other
           // expansion; segment boundaries ride along as sentinels.
           var joined = segments.map(function (s) { return (s.quoted ? '\u0012' : '\u0013') + s.value; }).join('');
-          var alternatives = braceExpand(joined), wordFields = [];
+          // Without a `{` there is nothing to brace-expand: keep the segments.
+          var alternatives = joined.indexOf('{') < 0 ? [null] : braceExpand(joined), wordFields = [];
           for (var ai = 0; ai < alternatives.length; ai++) {
             var segs = [];
-            alternatives[ai].replace(/([\u0012\u0013])([^\u0012\u0013]*)/g, function (all, kind, value) { segs.push({ quoted: kind === '\u0012', value: value }); return all; });
+            if (alternatives[ai] === null) segs = segments.map(function (s) { return { quoted: !!s.quoted, value: s.value }; });
+            else alternatives[ai].replace(/([\u0012\u0013])([^\u0012\u0013]*)/g, function (all, kind, value) { segs.push({ quoted: kind === '\u0012', value: value }); return all; });
             var fields = [''], present = false, previousQuoted = false, anyQuoted = false, dropped = false;
             for (var si = 0; si < segs.length; si++) {
               var segment = segs[si];
@@ -1770,7 +2002,7 @@
         }
         async function expandValue(word) { return unmarkGlob(await expandMarked(word)); }
         async function evalArith(expr) {
-          return arithmetic(String(expand(await resolveSubstitutions(expr), { braces: false, tilde: false })).replace(/\u0004/g, '$'), env);
+          return arith(String(expand(await resolveSubstitutions(expr), { braces: false, tilde: false })).replace(/\u0004/g, '$'));
         }
         // "EXPR: REASON (error token is "TOKEN")", as bash words it.
         function arithMessage(e, fallbackExpr) {
@@ -1788,7 +2020,7 @@
           shell.arrays.forEach(function (arr, name) { arrays.set(name, { assoc: arr.assoc, map: new Map(arr.map) }); });
           return { env: env, cwd: cwd, arrays: shell.arrays, functions: shell.functions, positional: shell.positional, options: shell.options,
             shopt: shell.shopt, readonly: shell.readonly, integers: shell.integers, persistentFds: persistentFds,
-            copy: { env: Object.assign({}, env), arrays: arrays, functions: new Map(shell.functions), positional: shell.positional.slice(),
+            copy: { env: nameTable(env), arrays: arrays, functions: new Map(shell.functions), positional: shell.positional.slice(),
               options: Object.assign({}, shell.options), shopt: Object.assign({}, shell.shopt), readonly: new Set(shell.readonly), integers: new Set(shell.integers), persistentFds: new Map(persistentFds) } };
         }
         async function runIsolated(fn) {
@@ -1813,7 +2045,8 @@
 
         // ---- redirections ----
         function displayWord(text) {
-          return unmarkGlob(String(text)).replace(/\u0001/g, '$').replace(/\u0005/g, '~').replace(/\u0006/g, '{').replace(/\u0007/g, '}');
+          text = unmarkGlob(String(text));
+          return /[\u0001\u0005-\u0007]/.test(text) ? text.replace(/\u0001/g, '$').replace(/\u0005/g, '~').replace(/\u0006/g, '{').replace(/\u0007/g, '}') : text;
         }
         // Builds the fd table for a command: shell defaults, persistent `exec`
         // fds, the io context, then the command's own redirections (left to
@@ -2222,7 +2455,7 @@
                 case '<': return left < right;
                 case '>': return left > right;
                 case '-eq': case '-ne': case '-lt': case '-le': case '-gt': case '-ge': {
-                  var a = BigInt(arithmetic(left || '0', env)), b = BigInt(arithmetic(right || '0', env));
+                  var a = BigInt(arith(left || '0')), b = BigInt(arith(right || '0'));
                   return { '-eq': a === b, '-ne': a !== b, '-lt': a < b, '-le': a <= b, '-gt': a > b, '-ge': a >= b }[e.op];
                 }
                 case '-ef': return resolvePath(cwd, left) === resolvePath(cwd, right) && !!(await vfs.stat(resolvePath(cwd, left)));
@@ -2299,7 +2532,7 @@
           var values = await arrayItems(items);
           values.forEach(function (it) {
             if (it.key != null) {
-              var key = arr.assoc ? it.key : String(Number(arithmetic(it.key, env)));
+              var key = arr.assoc ? it.key : String(Number(arith(it.key)));
               arr.map.set(key, it.value);
               if (!arr.assoc) next = Number(key) + 1;
             } else { arr.map.set(String(next), it.value); next++; }
@@ -2425,8 +2658,13 @@
               throw e;
             } finally { restoreTemporary(); await flushAll(opened); }
           }
-          env = Object.assign({}, env);
-          pairs.forEach(function (p) { var m = ASSIGNMENT.exec(p); env[m[1]] = p.slice(m[0].length); });
+          // Prefix assignments (VAR=x cmd) go to a copy of the variables that
+          // only this command sees. Without them the command uses the shell's
+          // own: every change it makes through ctx.shell goes to both anyway.
+          if (pairs.length) {
+            env = nameTable(env);
+            pairs.forEach(function (p) { var m = ASSIGNMENT.exec(p); env[m[1]] = p.slice(m[0].length); });
+          }
           var commandVfs = Object.create(vfs);
           commandVfs.readFile = async function (path) {
             var resolved = resolvePath(cwd, path);
@@ -2470,7 +2708,7 @@
           if (node.onlyBuiltins && !isBuiltin) command = null;
           var errorPrefix = (isBuiltin ? 'bash: ' : '') + name + ': ';
           var steps = 0;
-          var ctx = { name: name, args: args, argv0: argv[0], cwd: cwd, env: Object.assign({}, env),
+          var ctx = { name: name, args: args, argv0: argv[0], cwd: cwd,
             // Limits for utilities that loop or buffer output themselves.
             checkOutput: function (n) { if (n > maxOutputBytes) throw new LimitError('output limit (' + maxOutputBytes + ' bytes) exceeded'); },
             step: function () { checkAborted(); if (++steps > maxIterations) throw new LimitError(name + ': loop iteration limit (' + maxIterations + ') exceeded'); },
@@ -2494,13 +2732,21 @@
               return execOptions.capture ? { exitCode: code, stdout: captured } : code;
             },
             error: function (m) { writeErr(errorPrefix + m + '\n'); } };
+          // ctx.env is a plain copy of the variables, made when first read
+          // (most commands never read it).
+          var envCopy = null;
+          Object.defineProperty(ctx, 'env', {
+            enumerable: true, configurable: true,
+            get: function () { return envCopy || (envCopy = plainObject(env)); },
+            set: function (value) { envCopy = value; }
+          });
           if (isBuiltin) ctx.shell = {
             lastStatus: status,
             setCwd: function (path) { savedEnv.OLDPWD = cwd; cwd = path; savedEnv.PWD = path; env.OLDPWD = savedEnv.OLDPWD; env.PWD = path; ctx.cwd = path; },
             getVar: function (n) { var v = getVar(n); return v == null ? undefined : v; },
             setVar: function (n, v) {
               var saved = env; env = savedEnv;
-              try { return assignVar(n, v); } finally { env = saved; if (!shell.arrays.has(n)) env[n] = String(v); }
+              try { return assignVar(n, v); } finally { env = saved; if (env !== savedEnv && !shell.arrays.has(n)) env[n] = String(v); }
             },
             setArray: function (n, values) {
               if (isReadonly(n)) return false;
@@ -2845,10 +3091,10 @@
           await runTop(async function () { await runText(exitTrap, topIo, null); return finalStatus; });
         }
         var touched = vfs.access();
-        return { exitCode: status, stdout: out, stderr: err, cwd: cwd, env: Object.assign({}, env), read: touched.read, wrote: touched.wrote };
+        return { exitCode: status, stdout: out, stderr: err, cwd: cwd, env: plainObject(env), read: touched.read, wrote: touched.wrote };
       },
       getCwd: function () { return cwd; },
-      getEnv: function () { return Object.assign({}, env); },
+      getEnv: function () { return plainObject(env); },
       getPositional: function () { return shell.positional.slice(); },
       setPositional: function (args) { shell.positional = (args || []).map(String); },
       setEnv: function (name, value) { env[String(name)] = String(value); },
@@ -3802,7 +4048,7 @@
     var o = getopt(ctx.args, { flags: 'aAlh1RdFprtSXUCmQgonGicfL', long: { all: 'a', 'almost-all': 'A', 'human-readable': 'h', recursive: 'R', directory: 'd', classify: { key: 'F', arg: 'optional' }, reverse: 'r', 'quote-name': 'Q', color: { key: 'color', arg: 'optional' }, 'group-directories-first': 'gdf', 'indicator-style': { key: 'is', arg: true }, sort: { key: 'sort', arg: true }, 'full-time': 'ft' } });
     var showAll = o.has('a') || o.has('f'), almostAll = o.has('A'), long = o.has('l') || o.has('g') || o.has('o') || o.has('n');
     var sortKey = o.has('f') || o.has('U') ? 'none' : o.last(['t', 'S', 'X']) || 'name';
-    if (o.get('sort')) sortKey = { time: 't', size: 'S', extension: 'X', none: 'none', name: 'name' }[o.get('sort')] || 'name';
+    if (o.get('sort')) sortKey = lookup({ time: 't', size: 'S', extension: 'X', none: 'none', name: 'name' }, o.get('sort')) || 'name';
     var reverse = o.has('r'), classify = o.has('F'), slash = o.has('p') || classify;
     var now = ctx.now(), status = 0, out = '';
     function sortEntries(entries) {
@@ -4039,7 +4285,7 @@
   utility('sort', { usageCode: 2 }, async function (ctx) {
     var o = getopt(ctx.args, { flags: 'bcCdfghiMnRrsuVz', params: 'kotST', long: { 'ignore-leading-blanks': 'b', check: { key: 'c', arg: 'optional' }, 'dictionary-order': 'd', 'ignore-case': 'f', 'general-numeric-sort': 'g', 'human-numeric-sort': 'h', 'ignore-nonprinting': 'i', 'month-sort': 'M', 'numeric-sort': 'n', 'random-sort': 'R', reverse: 'r', stable: 's', unique: 'u', 'version-sort': 'V', 'zero-terminated': 'z', key: { key: 'k', arg: true }, output: { key: 'o', arg: true }, 'field-separator': { key: 't', arg: true }, 'buffer-size': { key: 'S', arg: true }, 'temporary-directory': { key: 'T', arg: true }, parallel: { key: 'parallel', arg: true }, sort: { key: 'sortBy', arg: true } } });
     var globalOpts = o.list.filter(function (p) { return 'bdfgiMhnRrV'.indexOf(p[0]) >= 0 && p[0].length === 1; }).map(function (p) { return p[0]; }).join('');
-    var sortBy = { general: 'g', human: 'h', month: 'M', numeric: 'n', random: 'R', version: 'V' }[o.get('sortBy')];
+    var sortBy = lookup({ general: 'g', human: 'h', month: 'M', numeric: 'n', random: 'R', version: 'V' }, o.get('sortBy'));
     if (sortBy) globalOpts += sortBy;
     var sep = o.get('t'), keys = o.all('k').map(parseSortKey), recordSep = o.has('z') ? '\0' : '\n';
     if (sep != null && sep.length !== 1) { if (sep === '\\0') sep = '\0'; else throw new UsageError('multi-character tab ' + quoteName(sep)); }
@@ -4125,7 +4371,7 @@
       }
       return 0;
     }
-    var lastResort = keys.length || globalOpts.replace(/[rb]/g, '') !== '';
+    var lastResort = keys.length > 0 || globalOpts.replace(/[rb]/g, '') !== '';
     function compare(a, b) {
       var r = compareKeys(a, b);
       if (r || stable || unique) return r;
@@ -5112,7 +5358,7 @@
         case '-maxdepth': maxDepth = depthArg(tok); return { type: 'true' };
         case '-mindepth': minDepth = depthArg(tok); return { type: 'true' };
         case '-depth': case '-d': depthFirst = true; return { type: 'true' };
-        case '-regextype': { var rt = needArg(tok); regexType = { emacs: 'EMACS', 'posix-basic': 'BRE', 'posix-extended': 'ERE', 'posix-egrep': 'ERE', egrep: 'ERE', grep: 'BRE', 'findutils-default': 'EMACS', 'gnu-awk': 'ERE', awk: 'ERE', 'posix-awk': 'ERE', sed: 'BRE' }[rt]; if (!regexType) fail('Unknown regular expression type ' + quoteName(rt) + "; valid types are 'findutils-default', 'ed', 'emacs', 'gnu-awk', 'grep', 'posix-awk', 'awk', 'posix-basic', 'posix-egrep', 'egrep', 'posix-extended', 'posix-minimal-basic', 'sed'."); return { type: 'true' }; }
+        case '-regextype': { var rt = needArg(tok); regexType = lookup({ emacs: 'EMACS', 'posix-basic': 'BRE', 'posix-extended': 'ERE', 'posix-egrep': 'ERE', egrep: 'ERE', grep: 'BRE', 'findutils-default': 'EMACS', 'gnu-awk': 'ERE', awk: 'ERE', 'posix-awk': 'ERE', sed: 'BRE' }, rt); if (!regexType) fail('Unknown regular expression type ' + quoteName(rt) + "; valid types are 'findutils-default', 'ed', 'emacs', 'gnu-awk', 'grep', 'posix-awk', 'awk', 'posix-basic', 'posix-egrep', 'egrep', 'posix-extended', 'posix-minimal-basic', 'sed'."); return { type: 'true' }; }
         case '-xdev': case '-mount': case '-follow': case '-noleaf': case '-daystart': case '-ignore_readdir_race': case '-nowarn': case '-warn': return { type: 'true' };
         case '-true': return { type: 'true' };
         case '-false': return { type: 'false' };
@@ -5503,7 +5749,7 @@
       endOfCommand();
     }
     if (blocks.length) fail('unmatched `{\'', 0);
-    var labels = {};
+    var labels = nameTable();
     commands.forEach(function (c, index) { if (c.cmd === ':') labels[c.label] = index; });
     commands.forEach(function (c) {
       if ((c.cmd === 'b' || c.cmd === 't' || c.cmd === 'T') && c.label) {
@@ -5819,8 +6065,8 @@
   // §11 awk engine (POSIX awk plus common gawk extensions)
   // ==========================================================================
   function AwkError(message, exitCode) { this.message = message; this.exitCode = exitCode == null ? 2 : exitCode; }
-  var AWK_KEYWORDS = { BEGIN: 1, END: 1, 'function': 1, func: 1, 'if': 1, 'else': 1, 'while': 1, 'for': 1, 'do': 1, 'break': 1, 'continue': 1, next: 1, nextfile: 1, exit: 1, 'return': 1, 'delete': 1, 'in': 1, getline: 1, print: 1, printf: 1 };
-  var AWK_BUILTINS = { length: 1, substr: 1, index: 1, split: 1, sub: 1, gsub: 1, match: 1, sprintf: 1, sin: 1, cos: 1, atan2: 1, exp: 1, log: 1, sqrt: 1, 'int': 1, rand: 1, srand: 1, tolower: 1, toupper: 1, system: 1, close: 1, fflush: 1, gensub: 1, strftime: 1, systime: 1, mktime: 1, asort: 1, asorti: 1, and: 1, or: 1, xor: 1, lshift: 1, rshift: 1, compl: 1, strtonum: 1 };
+  var AWK_KEYWORDS = nameTable({ BEGIN: 1, END: 1, 'function': 1, func: 1, 'if': 1, 'else': 1, 'while': 1, 'for': 1, 'do': 1, 'break': 1, 'continue': 1, next: 1, nextfile: 1, exit: 1, 'return': 1, 'delete': 1, 'in': 1, getline: 1, print: 1, printf: 1 });
+  var AWK_BUILTINS = nameTable({ length: 1, substr: 1, index: 1, split: 1, sub: 1, gsub: 1, match: 1, sprintf: 1, sin: 1, cos: 1, atan2: 1, exp: 1, log: 1, sqrt: 1, 'int': 1, rand: 1, srand: 1, tolower: 1, toupper: 1, system: 1, close: 1, fflush: 1, gensub: 1, strftime: 1, systime: 1, mktime: 1, asort: 1, asorti: 1, and: 1, or: 1, xor: 1, lshift: 1, rshift: 1, compl: 1, strtonum: 1 });
 
   function awkUnescape(text) {
     return text.replace(/\\([0-7]{1,3}|x[0-9a-fA-F]{1,2}|[\s\S])/g, function (_, e) {
@@ -5908,7 +6154,7 @@
     fflush: [0, 1], strftime: [0, 4], systime: [0, 0], mktime: [1, 2], asort: [1, 3], asorti: [1, 3]
   };
   function parseAwk(source) {
-    var tokens = lexAwk(source), p = 0, functions = {}, items = [];
+    var tokens = lexAwk(source), p = 0, functions = nameTable(), items = [];
     function peek(k) { return tokens[p + (k || 0)]; }
     function is(value, k) { var t = peek(k); return (t.type === 'op' || t.type === 'kw') && t.value === value; }
     function fail(message, token) {
@@ -6250,10 +6496,12 @@
     if (special) return special[2].toLowerCase() === 'inf' ? (special[1] === '-' ? -Infinity : Infinity) : NaN;
     return 0;
   }
+  // All digits, never exponent notation (String() switches at 1e21).
+  function awkIntegerString(n) { return n < 1e21 && n > -1e21 ? String(n) : BigInt(n).toString(); }
   // gawk spells special values with a sign: +inf, -inf, -nan (as from log(-1)).
   function awkNonFinite(n) { return isNaN(n) ? '-nan' : n < 0 ? '-inf' : '+inf'; }
   function awkFormatNumber(n, format) {
-    if (Number.isInteger(n)) return BigInt(n).toString();
+    if (Number.isInteger(n)) return awkIntegerString(n);
     if (!isFinite(n)) return awkNonFinite(n);
     return formatPrintf(format, [n], AWK_PRINTF_HOOKS).text;
   }
@@ -6352,9 +6600,10 @@
     }
     function special(name) { var s = globals.get(name); return s ? s.value : undefined; }
     function convfmt() { return awkString(special('CONVFMT'), '%.6g') || '%.6g'; }
-    function str(v) { return awkString(v, convfmt()); }
+    function str(v) { return typeof v === 'string' ? v : v instanceof StrNum ? v.s : awkString(v, convfmt()); }
     function outStr(v) { return typeof v === 'number' ? awkFormatNumber(v, awkString(special('OFMT'), '%.6g') || '%.6g') : awkString(v, '%.6g'); }
-    function subscript(values) { return values.map(function (v) { return typeof v === 'number' && Number.isInteger(v) ? BigInt(v).toString() : str(v); }).join(str(special('SUBSEP'))); }
+    function subscriptPart(v) { return typeof v === 'number' && Number.isInteger(v) ? awkIntegerString(v) : str(v); }
+    function subscript(values) { return values.length === 1 ? subscriptPart(values[0]) : values.map(subscriptPart).join(str(special('SUBSEP'))); }
     function regexFor(source, flags) {
       // gawk's IGNORECASE makes every regex match ignore case.
       if (awkBool(special('IGNORECASE')) && (flags || '').indexOf('i') < 0) flags = (flags || '') + 'i';
@@ -6521,7 +6770,18 @@
       var s = str(a), t = str(b);
       return s < t ? -1 : s > t ? 1 : 0;
     }
-    async function ev(node) {
+    // Literals, variables and constant fields ($1) are evaluated on the spot;
+    // other nodes go through the async evaluator. Most nodes are of these
+    // kinds, so this saves an async call (and its Promise) for each.
+    function ev(node) {
+      switch (node.type) {
+        case 'num': case 'str': return node.value;
+        case 'var': return scalarValue(node.name);
+        case 'field': if (node.index.type === 'num') return getField(Math.trunc(awkNumber(node.index.value))); break;
+      }
+      return evalNode(node);
+    }
+    async function evalNode(node) {
       switch (node.type) {
         case 'num': return node.value;
         case 'str': return node.value;
