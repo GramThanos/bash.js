@@ -1,5 +1,5 @@
 /*!
- * bash.js 1.0.1 - https://github.com/GramThanos/bash.js
+ * bash.js 1.1.0 - https://github.com/GramThanos/bash.js
  * Copyright (c) 2026 Grammatopoulos Athanasios Vasileios
  * SPDX-License-Identifier: MIT
  */
@@ -11,7 +11,7 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '1.0.1';
+  var VERSION = '1.1.0';
 
   var NOT_NORMAL_PATH = /\/\/|\/\.{1,2}(?:\/|$)|.\/$/;
   function normalizePath(path) {
@@ -815,8 +815,15 @@
         if (isOp('(') && isOp(')', 1)) p += 2;
       } else { name = ts[p].value; p += 3; }
       skipNewlines();
+      var bodyStart = tok().start;
       var body = parseCommand();
       if (body.type === 'SimpleCommand' || body.type === 'Pipeline') fail();
+      // The body's text, for `declare -f`, `type` and getState(). Inside
+      // exec() it still holds the session's substitution markers, which
+      // functionText() turns back into $(...).
+      var last = p - 1;
+      while (last >= 0 && ts[last].end == null) last--;
+      if (bodyStart != null && last >= 0 && ts[last].end > bodyStart) body.functionSource = source.slice(bodyStart, ts[last].end);
       return { type: 'FunctionDef', name: name, body: body };
     }
     var body = parseList(null);
@@ -1219,10 +1226,226 @@
     }
     return paths.map(function (p) { return trailingSlash ? p.shown + '/' : p.shown; }).sort();
   }
+
+  // ==========================================================================
+  // Completion: sh.complete(line, pos)
+  // ==========================================================================
+  // What a line editor's Tab may put in place of the word before the cursor:
+  // command names, functions and keywords where a command goes, $variables,
+  // and paths elsewhere. What was typed stays as typed (quotes included) and
+  // the rest is escaped for the quoting in force there, so a name with
+  // spaces stays one word. Files are read through the host's callbacks
+  // directly: a completion is not an exec(), so it must neither fill nor
+  // clear an exec()'s read cache, nor count in its read/wrote report.
+  var COMPLETION_KEYWORDS = ['if', 'then', 'else', 'elif', 'fi', 'case', 'esac', 'for', 'select', 'while', 'until', 'do', 'done', 'function', 'time'];
+  // After one of these words, the next word is a command again.
+  var COMMAND_PREFIXES = ['if', 'then', 'else', 'elif', 'while', 'until', 'do', '!', '{', 'time', 'command', 'builtin', 'exec', 'nohup', 'xargs', 'env', 'sudo'];
+  // Commands whose operands are directories.
+  var DIRECTORY_COMMANDS = ['cd', 'pushd', 'rmdir'];
+  var ASSIGNMENT_PREFIX = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
+
+  function escapeCompletion(text, mode, atStart) {
+    if (mode === "'") return text.replace(/'/g, "'\\''");
+    if (mode === "$'") return text.replace(/[\\']/g, '\\$&');
+    if (mode === '"') return text.replace(/[\\"$`]/g, '\\$&');
+    text = text.replace(/[ \t\n'"\\$`|&;()<>*?[\]!{}]/g, '\\$&');
+    return atStart ? text.replace(/^[#~]/, '\\$&') : text;
+  }
+
+  function commonPrefix(names) {
+    var p = names[0] || '';
+    for (var i = 1; i < names.length && p; i++) {
+      var n = names[i], k = 0;
+      while (k < p.length && k < n.length && p.charAt(k) === n.charAt(k)) k++;
+      p = p.slice(0, k);
+    }
+    return p;
+  }
+
+  async function completeLine(line, pos, session) {
+    line = String(line == null ? '' : line);
+    pos = pos == null ? line.length : Math.max(0, Math.min(line.length, Math.floor(Number(pos)) || 0));
+    var config = session.config, env = session.env, shell = session.shell;
+
+    // Scan up to the cursor: the quoting in force, where the word starts,
+    // its value with the quotes removed, and whether it is a command.
+    var mode = '', start = -1, value = '', commandPos = true, redirect = false, command = '';
+    // live: where in `value` the last $ that expands is (an escaped or
+    // single-quoted one does not).
+    var wordIsCommand = false, wordIsTarget = false, live = -1;
+    function begin(i) {
+      if (start >= 0) return;
+      start = i; value = ''; live = -1;
+      wordIsCommand = commandPos && !redirect; wordIsTarget = redirect;
+    }
+    function end() {
+      if (start < 0) return;
+      if (wordIsTarget) redirect = false;
+      else if (wordIsCommand && !ASSIGNMENT_PREFIX.test(value) && COMMAND_PREFIXES.indexOf(value) < 0) { commandPos = false; command = value; }
+      start = -1;
+    }
+    function separator() { end(); commandPos = true; redirect = false; command = ''; }
+    function none() { return { start: pos, end: pos, text: '', matches: [] }; }
+    for (var i = 0; i < pos; i++) {
+      var c = line.charAt(i), next = line.charAt(i + 1);
+      if (mode === "'") { if (c === "'") mode = ''; else value += c; continue; }
+      if (mode === "$'") {
+        if (c === '\\' && i + 1 < pos) { value += next; i++; } else if (c === "'") mode = ''; else value += c;
+        continue;
+      }
+      if (mode === '"') {
+        if (c === '\\' && i + 1 < pos && '"\\$`'.indexOf(next) >= 0) { value += next; i++; } else if (c === '"') mode = ''; else { if (c === '$') live = value.length; value += c; }
+        continue;
+      }
+      if (c === '\\') { begin(i); if (i + 1 < pos) { if (next !== '\n') value += next; i++; } continue; }
+      if (c === ' ' || c === '\t') { end(); continue; }
+      if (c === '\n' || c === ';' || c === '|' || c === '(' || c === '`') { separator(); continue; }
+      if (c === '#' && start < 0) {
+        // A comment, to the end of its line.
+        var nl = line.indexOf('\n', i);
+        if (nl < 0 || nl >= pos) return none();
+        i = nl - 1; continue;
+      }
+      if (c === '&') {
+        if (next === '>') { end(); redirect = true; i++; if (line.charAt(i + 1) === '>') i++; }
+        else separator();
+        continue;
+      }
+      if (c === '>' || c === '<') {
+        // The fd of 2>file is the word just typed, not a command.
+        if (start >= 0 && /^\d+$/.test(value) && wordIsCommand) { start = -1; } else end();
+        redirect = true;
+        while (i + 1 < pos && '<>&|'.indexOf(line.charAt(i + 1)) >= 0) i++;
+        continue;
+      }
+      if (c === ')') { end(); commandPos = false; continue; }
+      if (c === '$' && next === '(' && line.charAt(i + 2) !== '(') { separator(); i++; continue; }
+      if (c === "'" || c === '"') { begin(i); mode = c; continue; }
+      if (c === '$' && (next === "'" || next === '"') && i + 1 < pos) { begin(i); mode = next === "'" ? "$'" : '"'; i++; continue; }
+      begin(i); if (c === '$') live = value.length; value += c;
+    }
+    begin(pos);
+    var raw = line.slice(start, pos), close = mode === '"' ? '"' : mode ? "'" : '';
+
+    async function readDir(path) {
+      try {
+        var node = normalizeNode(await config.read(path));
+        if (!node || node.type !== 'dir') return [];
+        return node.entries.map(function (e) { return typeof e === 'string' ? { name: e } : { name: e && e.name, type: e && e.type }; })
+          .filter(function (e) { return e.name; });
+      } catch (_) { return []; }
+    }
+    async function typeOf(path) {
+      try {
+        if (typeof config.stat === 'function') { var s = await config.stat(path); return s ? s.type : null; }
+        var node = normalizeNode(await config.read(path));
+        return node ? node.type : null;
+      } catch (_) { return null; }
+    }
+    // Directory entries starting with `prefix`, each with its type; hidden
+    // ones only when `prefix` starts with a dot.
+    async function entriesOf(dir, prefix, onlyDirs) {
+      var list = (await readDir(dir)).filter(function (e) {
+        return e.name.indexOf(prefix) === 0 && (prefix.charAt(0) === '.' || e.name.charAt(0) !== '.');
+      });
+      await Promise.all(list.map(async function (e) { if (!e.type) e.type = await typeOf(resolvePath(dir, e.name)); }));
+      return list.filter(function (e) { return !onlyDirs || e.type === 'dir'; })
+        .map(function (e) { return { name: e.name, type: e.type === 'dir' ? 'directory' : 'file' }; });
+    }
+    // candidates: [{ name, type }] that start with `typed`, the part of the
+    // word being matched; shown(c) is the name to list, suffix(c) what follows
+    // a single match.
+    function finish(typed, candidates, shown, suffix, atStart) {
+      var seen = new Set(), list = [];
+      candidates.forEach(function (c) { if (c.name.indexOf(typed) === 0 && !seen.has(c.name)) { seen.add(c.name); list.push(c); } });
+      list.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+      var matches = list.map(function (c) {
+        return { name: shown(c), text: raw + escapeCompletion(c.name.slice(typed.length), mode, atStart && !raw) + suffix(c), type: c.type };
+      });
+      var text = matches.length === 1 ? matches[0].text
+        : matches.length ? raw + escapeCompletion(commonPrefix(list.map(function (c) { return c.name; })).slice(typed.length), mode, atStart && !raw) : raw;
+      return { start: start, end: pos, text: text, matches: matches };
+    }
+    function names(map) { return map ? Array.from(map.keys()) : []; }
+
+    // $NAME and ${NAME
+    var variable = mode !== "'" && mode !== "$'" ? /\$(\{?)([A-Za-z_][A-Za-z0-9_]*)?$/.exec(value) : null;
+    if (variable && variable.index === live) {
+      var braced = !!variable[1], typed = variable[2] || '';
+      var vars = Array.from(new Set(Object.keys(env).concat(names(shell.arrays)))).filter(function (n) { return n.indexOf(typed) === 0; });
+      // After a single match: } for ${NAME}; else / when it names a directory
+      // ($HOME/), else a space outside quotes.
+      var after = '';
+      if (vars.length === 1) {
+        var val = lookup(env, vars[0]);
+        if (braced) after = '}';
+        else if (val && val.charAt(0) === '/' && await typeOf(normalizePath(val)) === 'dir') after = '/';
+        else if (!mode) after = ' ';
+      }
+      return finish(typed, vars.map(function (n) { return { name: n, type: 'variable' }; }),
+        function (c) { return braced ? '${' + c.name + '}' : '$' + c.name; }, function () { return after; }, false);
+    }
+
+    var home = lookup(env, 'HOME') || '/';
+    if (wordIsCommand && value.indexOf('/') < 0 && value.charAt(0) !== '~' && !ASSIGNMENT_PREFIX.test(value)) {
+      var commands = [];
+      session.functionNames().forEach(function (n) { commands.push({ name: n, type: 'function' }); });
+      names(BUILTINS).concat(names(COMMANDS), names(commandsMap)).forEach(function (n) { commands.push({ name: n, type: 'command' }); });
+      COMPLETION_KEYWORDS.forEach(function (n) { commands.push({ name: n, type: 'keyword' }); });
+      // Directories here too, for running a command inside one (dir/cmd).
+      commands = commands.concat(await entriesOf(session.cwd, value, true));
+      return finish(value, commands,
+        function (c) { return c.type === 'directory' ? c.name + '/' : c.name; },
+        function (c) { return c.type === 'directory' ? '/' : close + ' '; }, true);
+    }
+
+    // A path; in NAME=value and --option=value, the part after the `=`.
+    var path = value, assignment = /^(?:[A-Za-z_][A-Za-z0-9_]*\+?|--?[A-Za-z0-9][A-Za-z0-9_-]*)=/.exec(value);
+    if (assignment) path = value.slice(assignment[0].length);
+    var slash = path.lastIndexOf('/'), base = path.slice(slash + 1), dir = slash >= 0 ? path.slice(0, slash + 1) : '';
+    dir = dir.replace(/^~(?=\/|$)/, home).replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, function (m, n) { return lookup(env, n) || ''; });
+    var onlyDirs = !wordIsTarget && DIRECTORY_COMMANDS.indexOf(command) >= 0;
+    var entries = await entriesOf(resolvePath(session.cwd, dir || '.'), base, onlyDirs);
+    return finish(base, entries,
+      function (c) { return c.type === 'directory' ? c.name + '/' : c.name; },
+      function (c) { return c.type === 'directory' ? '/' : close + ' '; }, !assignment && !dir);
+  }
+
+  // ==========================================================================
+  // Saved state: sh.getState() and BashJS.create({ state })
+  // ==========================================================================
+  // A session's shell state as plain JSON, so a host can keep a shell across
+  // page loads. Functions are kept as their source text, not their parsed
+  // form, so a state stays readable by later versions of bash.js. A state is
+  // data from storage: restoring it only sets values and defines functions,
+  // and never runs a command (see restoreFunctions in createSession).
+  var STATE_FORMAT = 1;
+  var STATE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+  function stateStrings(list, test) {
+    return Array.isArray(list) ? list.filter(function (v) { return typeof v === 'string' && (!test || test.test(v)); }) : [];
+  }
+  function stateObject(value) {
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  }
+  function checkState(state) {
+    if (!state || typeof state !== 'object' || state.format !== STATE_FORMAT) {
+      throw new TypeError('BashJS.create: unsupported state' + (state && state.format != null ? ' (format ' + state.format + ')' : ''));
+    }
+    return state;
+  }
+
   function createSession(config) {
     config = config || {};
-    var cwd = resolvePath('/', config.cwd || '/');
+    // A saved state (getState()) for a new top-level session. Child sessions
+    // get the config too, but start from their parent's state instead.
+    var initial = config.state != null && !config._shell ? checkState(config.state) : null;
+    var cwd = resolvePath('/', (initial && typeof initial.cwd === 'string' && initial.cwd.charAt(0) === '/' && initial.cwd) || config.cwd || '/');
     var env = nameTable(config.env);
+    if (initial) {
+      var savedVars = stateObject(initial.variables);
+      Object.keys(savedVars).forEach(function (k) { if (STATE_NAME.test(k) && typeof savedVars[k] === 'string') env[k] = savedVars[k]; });
+    }
     env.PWD = cwd;
     // Child sessions ($(...), <(...), >(...)) share the parent's VFS so that
     // they see, and invalidate, the same read cache.
@@ -1233,7 +1456,85 @@
     // from a copy of their parent's state.
     var shell = newShellState(config._shell, config);
     var markers = config._markers || null;
+    // Functions of a restored state, by name: defined (parsed) by the first
+    // exec(), since parsing needs exec()'s substitution pass.
+    var pendingFunctions = null;
+    if (initial) restoreState(initial);
     var out = '', err = '';
+
+    function restoreState(state) {
+      shell.exported = new Set(Array.from(shell.exported).concat(stateStrings(state.exported, STATE_NAME)));
+      shell.readonly = new Set(stateStrings(state.readonly, STATE_NAME));
+      shell.integers = new Set(stateStrings(state.integers, STATE_NAME));
+      var arrays = stateObject(state.arrays);
+      Object.keys(arrays).forEach(function (name) {
+        var a = arrays[name];
+        if (!STATE_NAME.test(name) || !a || !Array.isArray(a.entries)) return;
+        var map = new Map();
+        a.entries.forEach(function (pair) {
+          if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[1] !== 'string') return;
+          // Keys as the session keeps them: strings (an index in decimal).
+          var key = typeof pair[0] === 'number' && !a.assoc ? String(pair[0]) : pair[0];
+          if (typeof key === 'string' && (a.assoc || /^(?:0|[1-9]\d*)$/.test(key))) map.set(key, pair[1]);
+        });
+        shell.arrays.set(name, { assoc: !!a.assoc, map: map });
+      });
+      // Only options this version knows, and only true or false.
+      [['options', shell.options], ['shopt', shell.shopt]].forEach(function (pair) {
+        var saved = stateObject(state[pair[0]]);
+        Object.keys(pair[1]).forEach(function (k) { if (typeof saved[k] === 'boolean') pair[1][k] = saved[k]; });
+      });
+      if (Array.isArray(state.positional)) shell.positional = stateStrings(state.positional);
+      var traps = stateObject(state.traps);
+      // An EXIT trap belongs to the exec() that set it.
+      Object.keys(traps).forEach(function (k) { if (k !== 'EXIT' && /^[A-Z0-9]+$/.test(k) && typeof traps[k] === 'string') shell.traps.set(k, traps[k]); });
+      var functions = stateObject(state.functions);
+      Object.keys(functions).forEach(function (name) {
+        if (typeof functions[name] !== 'string' || !/^[^\s|&;()<>$`'"\\]+$/.test(name)) return;
+        (pendingFunctions = pendingFunctions || nameTable())[name] = functions[name];
+      });
+    }
+
+    // Source text with the session's substitution markers put back as the
+    // $(...), `...`, $((...)) and <(...) they stand for.
+    function unmark(text) {
+      if (!markers || String(text).indexOf(markers.prefix) < 0) return String(text);
+      var re = new RegExp(markers.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([CP])(\\d+)\\u0011', 'g');
+      return String(text).replace(re, function (_, kind, n) {
+        if (kind === 'P') {
+          var spec = markers.processSubstitutions[Number(n)];
+          if (!spec) return '';
+          return spec.literal !== undefined ? new Array(spec.slashes + 1).join('\\') + spec.literal : spec.direction + '(' + spec.body + ')';
+        }
+        var subs = markers.substitutions;
+        if (subs[n + ':arithmetic'] !== undefined) return '$((' + unmark(subs[n + ':arithmetic']) + '))';
+        if (subs[n + ':body'] === undefined) return '';
+        return subs[n + ':backtick'] ? '`' + subs[n + ':body'] + '`' : '$(' + subs[n + ':body'] + ')';
+      });
+    }
+    // A function's definition as source text (null: unknown).
+    function functionText(name) {
+      if (pendingFunctions && Object.prototype.hasOwnProperty.call(pendingFunctions, name) && !shell.functions.has(name)) return pendingFunctions[name];
+      var body = shell.functions.get(name);
+      return body && body.functionSource != null ? name + ' () ' + unmark(body.functionSource) : null;
+    }
+    function functionNames() {
+      var names = Array.from(shell.functions.keys());
+      if (pendingFunctions) Object.keys(pendingFunctions).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+      return names;
+    }
+    // Defines a restored state's functions. Each source must parse as one
+    // function definition and nothing else; one that doesn't is dropped.
+    async function restoreFunctions(run) {
+      if (!pendingFunctions) return;
+      var pending = pendingFunctions;
+      pendingFunctions = null;
+      var names = Object.keys(pending);
+      for (var i = 0; i < names.length; i++) {
+        if (shell.functions.has(names[i])) continue;
+        try { await run(pending[names[i]], { _definition: names[i] }); } catch (_) {}
+      }
+    }
     // maxOutputBytes caps what one exec() writes to stdout and stderr.
     var maxOutputBytes = config.maxOutputBytes > 0 ? config.maxOutputBytes : 16 * 1024 * 1024, written = 0, limitHit = false;
     function account(s) {
@@ -1244,8 +1545,9 @@
     var stdout = function (s) { s = String(s); account(s); out += s; if (s && typeof config.stdout === 'function') config.stdout(s); };
     var stderr = function (s) { account(String(s)); err += String(s); if (typeof config.stderr === 'function') { try { config.stderr(String(s)); } catch (_) {} } };
     return {
-      exec: async function (command, options) {
+      exec: async function exec(command, options) {
         options = options || {};
+        if (pendingFunctions && !options._definition) await restoreFunctions(exec);
         out = '';
         err = '';
         written = 0; limitHit = false;
@@ -1498,6 +1800,7 @@
               // command executes, so it observes earlier commands' effects.
               substitutions.push(null);
               substitutions[substitutions.length - 1 + ':body'] = body;
+              if (backtick) substitutions[substitutions.length - 1 + ':backtick'] = true;
               result += commandMarker(substitutions.length - 1);
               i = end + 1; continue;
             }
@@ -2964,7 +3267,10 @@
           if (flags.f || flags.F) {
             var fnames = operands.length ? operands : Array.from(shell.functions.keys()).sort();
             var missing = 0;
-            fnames.forEach(function (f) { if (shell.functions.has(f)) c.out((flags.F ? 'declare -f ' : '') + f + (flags.F ? '' : ' ()') + '\n'); else missing = 1; });
+            fnames.forEach(function (f) {
+              if (!shell.functions.has(f)) missing = 1;
+              else c.out(flags.F ? 'declare -f ' + f + '\n' : (functionText(f) || f + ' ()') + '\n');
+            });
             return missing;
           }
           function describe(n) {
@@ -3020,6 +3326,7 @@
             if (mode.indexOf('t') >= 0) { c.out(kind + '\n'); return; }
             if (mode.indexOf('p') >= 0) { if (kind === 'file') c.out('/usr/bin/' + n + '\n'); return; }
             c.out(n + ' is ' + (kind === 'keyword' ? 'a shell keyword' : kind === 'function' ? 'a function' : kind === 'builtin' ? 'a shell builtin' : '/usr/bin/' + n) + '\n');
+            if (kind === 'function' && functionText(n)) c.out(functionText(n) + '\n');
           });
           return rc;
         }
@@ -3058,8 +3365,16 @@
           return 0;
         }
         var ast, topIo = { stdin: new InputStream(input), piped: false, out: null, err: null, fds: null };
-        try { ast = parse(command); }
+        try {
+          ast = parse(command);
+          // A restored function: one definition of that name, or nothing.
+          if (options._definition) {
+            var items = ast.body && ast.body.items || [];
+            if (items.length !== 1 || !items[0].node || items[0].node.type !== 'FunctionDef' || items[0].node.name !== options._definition || items[0].sep === '&') return { exitCode: 2, stdout: '', stderr: '', cwd: cwd, env: plainObject(env), read: false, wrote: false };
+          }
+        }
         catch (e) {
+          if (options._definition) return { exitCode: 2, stdout: '', stderr: '', cwd: cwd, env: plainObject(env), read: false, wrote: false };
           if (config.strict) throw e;
           stderr('bash: ' + (/^syntax error/.test(e.message) ? '' : 'syntax error: ') + (e.message || 'unexpected token') + '\n');
           // bash repeats the source line of an unexpected token.
@@ -3095,6 +3410,21 @@
       },
       getCwd: function () { return cwd; },
       getEnv: function () { return plainObject(env); },
+      // Tab completion for a line editor: see completeLine().
+      complete: function (line, pos) { return completeLine(line, pos, { cwd: cwd, env: env, shell: shell, config: config, functionNames: functionNames }); },
+      // The shell's state as plain JSON, for BashJS.create({ state }).
+      getState: function () {
+        var functions = {}, arrays = {}, traps = {};
+        functionNames().sort().forEach(function (name) { var text = functionText(name); if (text != null) functions[name] = text; });
+        shell.arrays.forEach(function (a, name) { arrays[name] = { assoc: !!a.assoc, entries: Array.from(a.map.entries()) }; });
+        shell.traps.forEach(function (action, name) { if (name !== 'EXIT') traps[name] = action; });
+        return {
+          format: STATE_FORMAT, version: VERSION, cwd: cwd, variables: plainObject(env),
+          exported: Array.from(shell.exported), readonly: Array.from(shell.readonly), integers: Array.from(shell.integers),
+          arrays: arrays, functions: functions, options: Object.assign({}, shell.options), shopt: Object.assign({}, shell.shopt),
+          positional: shell.positional.slice(), traps: traps
+        };
+      },
       getPositional: function () { return shell.positional.slice(); },
       setPositional: function (args) { shell.positional = (args || []).map(String); },
       setEnv: function (name, value) { env[String(name)] = String(value); },

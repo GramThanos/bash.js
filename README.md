@@ -159,7 +159,8 @@ const sh = BashJS.create({
   maxOutputBytes: 16 * 1024 * 1024, // cap on what one exec() writes
   maxCallDepth: 1000,          // function/subshell recursion guard
   signal: abortSignal,         // AbortSignal to cancel execution
-  strict: false                // throw on syntax errors and internal errors instead of reporting them
+  strict: false,               // throw on syntax errors and internal errors instead of reporting them
+  state: savedState            // a shell saved with sh.getState() (below)
 });
 ```
 
@@ -169,6 +170,59 @@ const sh = BashJS.create({
 - `sh.getEnv()` — copy of exported environment
 - `sh.setEnv(name, value)` — set an environment variable
 - `sh.getLastExit()` — `$?` of last command
+- `await sh.complete(line, pos?)` — Tab completion for a line editor (below)
+- `sh.getState()` — the shell's state as plain JSON, for `BashJS.create({ state })` (below)
+
+#### `sh.getState()` and `BashJS.create({ state })`
+
+Keep a shell across page loads: save `sh.getState()` (it survives `JSON.stringify`), and
+later pass it to `create()` with the same callbacks.
+
+```js
+const saved = JSON.stringify(sh.getState());   // keep it in your app's storage
+// ... after a reload
+const sh2 = BashJS.create({ read, write, delete: del, move, state: JSON.parse(saved) });
+```
+
+- **Kept:** the working directory, variables (and which are exported, read-only or
+  integer), indexed and associative arrays, functions, `set -o` and `shopt` options,
+  positional parameters, and traps other than `EXIT`.
+- **Not kept:** files (they are the host's), descriptors opened with `exec 3>file`,
+  `$SECONDS`, `$RANDOM`'s sequence, and a command running when the state was taken.
+- `env` applies first, then the state's variables over it; call `sh.setEnv()` after
+  `create()` for values the host must decide. The state's `cwd` wins over `cwd`.
+- Functions are kept as source text (`declare -f` prints the same) and defined again
+  by the first `exec()`. Restoring never runs a command: a function's text must parse as
+  one definition of that name, or it is dropped. Unknown options, malformed names and
+  values are dropped too; a state of another `format` throws a `TypeError`.
+- A state is data the page can read back as it was saved: store it where your app's
+  other private data goes. Variables often hold tokens.
+
+#### `sh.complete(line, pos?)`
+
+What Tab may put in place of the word before `pos` (default: the end of `line`). It
+runs nothing and reads directories through the `read` (and `stat`) callbacks directly,
+so it doesn't count in an `exec()`'s `read`/`wrote`.
+
+```js
+const r = await sh.complete('cat my', 6);
+// { start: 4, end: 6, text: 'my\\ ',
+//   matches: [{ name: 'my dir/', text: 'my\\ dir/', type: 'directory' },
+//             { name: 'my file.txt', text: 'my\\ file.txt ', type: 'file' }] }
+```
+
+- Replace `line.slice(start, end)` with `text`: a single match whole (with `/` after a
+  directory, else a space and any closing quote), or what all matches share. When
+  `text` adds nothing and there are several `matches`, list their `name`s.
+- Where a command goes (start of line, after `;`, `|`, `&&`, `$(`, `if`, `do`,
+  `NAME=value`, …): functions, builtins, utilities, registered commands, keywords,
+  and directories. `$NAME` and `${NAME` complete variables. Anything else is a path,
+  relative to the session's directory, with `~` and `$VAR` expanded in its directory
+  part; after `cd`, `pushd` and `rmdir`, directories only; hidden files only when the
+  word starts with `.`; in `NAME=path` and `--opt=path`, the part after `=`.
+- What was typed stays as typed; the rest is escaped for the quoting in force at the
+  cursor (`\ ` outside quotes, `"…"`, `'…'`).
+- `type` is `command`, `function`, `keyword`, `directory`, `file` or `variable`.
 
 ### `BashJS.parse(command)`
 
@@ -208,7 +262,7 @@ const result = await BashJS.exec('cat /home/user/file.txt', '/', {
 
 ### `BashJS.version`
 
-String: `'1.0.1'`
+String: `'1.1.0'`
 
 ---
 

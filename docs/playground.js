@@ -295,60 +295,29 @@
     }
 
     // ----- Tab completion -----
-    function listDir(dir) {
-      var node = fs.read(dir);
-      if (!node || node.type !== 'dir') return [];
-      return node.entries.map(function (e) {
-        return typeof e === 'string' ? { name: e, type: (fs.stat(dir + '/' + e) || {}).type } : e;
-      });
-    }
-    function resolve(p) {
-      if (p === '~' || p.indexOf('~/') === 0) p = HOME + p.slice(1);
-      return BashJS._internals.resolvePath(sh.getCwd(), p);
-    }
-    function commonPrefix(list) {
-      if (!list.length) return '';
-      var p = list[0];
-      list.forEach(function (s) { while (s.indexOf(p) !== 0) p = p.slice(0, -1); });
-      return p;
-    }
-    function complete() {
-      var before = line.slice(0, cursor);
-      var m = /(?:^|[\s;|&<>(])([^\s;|&<>()]*)$/.exec(before);
-      var word = m ? m[1] : '';
-      var head = before.slice(0, before.length - word.length);
-      var isCommand = /^\s*$|[;|&(]\s*$/.test(head) && word.indexOf('/') < 0;
-      var candidates, prefix = '', base = word;
-
-      if (isCommand) {
-        candidates = BashJS.commands().filter(function (n) { return /^[a-z]/.test(n) && n.indexOf(word) === 0; })
-          .map(function (n) { return { text: n, suffix: ' ' }; });
-      } else {
-        var slash = word.lastIndexOf('/');
-        prefix = slash >= 0 ? word.slice(0, slash + 1) : '';
-        base = word.slice(prefix.length);
-        var dir = resolve(prefix || '.');
-        candidates = listDir(dir)
-          .filter(function (e) { return e.name.indexOf(base) === 0 && (base[0] === '.' || e.name[0] !== '.'); })
-          .map(function (e) { return { text: e.name, suffix: e.type === 'dir' ? '/' : ' ' }; });
-      }
-      if (!candidates.length) return;
-      if (candidates.length === 1) {
-        insert(candidates[0].text.slice(base.length) + candidates[0].suffix);
-        return;
-      }
-      var names = candidates.map(function (c) { return c.text; }).sort();
-      var common = commonPrefix(names);
-      if (common.length > base.length) { insert(common.slice(base.length)); return; }
-      // Show the options below and redraw the line.
-      var keep = line, keepCursor = cursor;
-      moveToEnd();
-      var shown = candidates.map(function (c) { return c.text + (c.suffix === '/' ? '/' : ''); }).sort();
-      term.write(wrapWords(shown, term.cols, 0).replace(/ /g, '  ') + '\r\n');
-      term.write(promptText);
-      line = keep; cursor = keepCursor; renderedCursor = line.length;
-      term.write(line);
-      render();
+    // The session finds what fits (sh.complete); this puts it on the line,
+    // or lists the choices when there is nothing more to add.
+    async function complete() {
+      busy = true;
+      try {
+        var r = await sh.complete(line, cursor);
+        var word = line.slice(r.start, r.end);
+        if (r.text !== word) {
+          line = line.slice(0, r.start) + r.text + line.slice(r.end);
+          cursor = r.start + r.text.length;
+          render();
+        } else if (r.matches.length > 1) {
+          var keep = line, keepCursor = cursor;
+          moveToEnd();
+          // Two spaces between names; a name's own spaces stay single.
+          var shown = r.matches.map(function (m) { return m.name.replace(/ /g, '\u00a0'); });
+          term.write(wrapWords(shown, term.cols, 0).replace(/ /g, '  ').replace(/\u00a0/g, ' ') + '\r\n');
+          term.write(promptText);
+          line = keep; cursor = keepCursor; renderedCursor = line.length;
+          term.write(line);
+          render();
+        }
+      } finally { busy = false; drain(); }
     }
 
     // ----- Input handling -----
