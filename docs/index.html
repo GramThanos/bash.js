@@ -133,6 +133,8 @@
       <h5>Reference</h5>
       <ul>
         <li><a href="#api">API</a></li>
+        <li><a href="#state">Saving State</a></li>
+        <li><a href="#complete">Tab Completion</a></li>
         <li><a href="#callbacks">Host Callbacks</a></li>
         <li><a href="#fs-access">Filesystem Access</a></li>
         <li><a href="#features">Bash Features</a></li>
@@ -208,12 +210,13 @@ await sh.exec('echo $X; pwd');   // "1\n/tmp\n"
 sh.getCwd();        // '/tmp'
 sh.getEnv();        // { X: '1', PATH: ..., PWD: '/tmp', ... }
 sh.setEnv('K', 'v');</code></pre>
+<p>To keep a session across page loads, save <code>sh.getState()</code> and pass it back to <code>BashJS.create({ state })</code>. See <a href="#state">Saving and Restoring State</a>.</p>
 
 <h2 id="api">API</h2>
 <h3><code>BashJS.exec(command, cwd, callbacks, options?)</code></h3>
 <p>Runs a single command string. Returns <code>Promise&lt;{ exitCode, stdout, stderr, cwd, env, read, wrote }&gt;</code>. See <a href="#fs-access">Filesystem Access</a> for <code>read</code> and <code>wrote</code>.</p>
 <h3><code>BashJS.create(options)</code></h3>
-<p>Creates a persistent session with <code>exec()</code>, <code>getCwd()</code>, <code>getEnv()</code> and <code>setEnv()</code>.</p>
+<p>Creates a persistent session.</p>
 <pre data-lang="js"><code>const sh = BashJS.create({
   cwd: '/',                    // initial working directory
   read, write, delete, move,   // required FS callbacks
@@ -225,8 +228,48 @@ sh.setEnv('K', 'v');</code></pre>
   maxOutputBytes: 16 * 1024 * 1024, // cap on what one exec() writes
   maxCallDepth: 1000,          // function/subshell recursion guard
   signal: abortSignal,         // AbortSignal to cancel execution
-  strict: false                // throw on unsupported syntax
+  strict: false,               // throw on syntax and internal errors instead of reporting them
+  state: savedState            // a shell saved with sh.getState()
 });</code></pre>
+<p>Session methods:</p>
+<ul>
+  <li><code>await sh.exec(command, options?)</code> runs a command line in this session.</li>
+  <li><code>sh.getCwd()</code> returns the working directory.</li>
+  <li><code>sh.getEnv()</code> returns a copy of the exported environment.</li>
+  <li><code>sh.setEnv(name, value)</code> sets an environment variable.</li>
+  <li><code>sh.getLastExit()</code> returns <code>$?</code> of the last command.</li>
+  <li><code>await sh.complete(line, pos?)</code> gives Tab completion for a line editor (<a href="#complete">below</a>).</li>
+  <li><code>sh.getState()</code> returns the shell's state as plain JSON (<a href="#state">below</a>).</li>
+</ul>
+
+<h3 id="state">Saving and Restoring State</h3>
+<p>Save <code>sh.getState()</code> (it survives <code>JSON.stringify</code>), and later pass it to <code>create()</code> with the same callbacks.</p>
+<pre data-lang="js"><code>const saved = JSON.stringify(sh.getState());   // keep it in your app's storage
+// ... after a reload
+const sh2 = BashJS.create({ read, write, delete: del, move, stdout, stderr, state: JSON.parse(saved) });</code></pre>
+<ul>
+  <li><strong>Kept:</strong> the working directory, variables (and which are exported, read-only or integer), indexed and associative arrays, functions, <code>set -o</code> and <code>shopt</code> options, positional parameters, and traps other than <code>EXIT</code>.</li>
+  <li><strong>Not kept:</strong> files (they are the host's), descriptors opened with <code>exec 3&gt;file</code>, <code>$SECONDS</code>, <code>$RANDOM</code>'s sequence, and a command running when the state was taken.</li>
+  <li><code>env</code> applies first, then the state's variables over it; call <code>sh.setEnv()</code> after <code>create()</code> for values the host must decide. The state's <code>cwd</code> wins over <code>cwd</code>.</li>
+  <li>Functions are kept as source text and defined again by the first <code>exec()</code>. Restoring never runs a command: a function's text must parse as one definition of that name, or it is dropped. Unknown options, malformed names and values are dropped too; a state of another <code>format</code> throws a <code>TypeError</code>.</li>
+</ul>
+<div class="tip">
+  <p class="tip-title">NOTE</p>
+  <p>A state can be read back as it was saved. Store it where your app's other private data goes: variables often hold tokens.</p>
+</div>
+
+<h3 id="complete">Tab Completion</h3>
+<p><code>sh.complete(line, pos?)</code> says what Tab may put in place of the word before <code>pos</code> (default: the end of <code>line</code>). It runs nothing and reads directories through the <code>read</code> (and <code>stat</code>) callbacks directly, so it doesn't count in an <code>exec()</code>'s <code>read</code>/<code>wrote</code>. The playground's Tab key uses it.</p>
+<pre data-lang="js"><code>const r = await sh.complete('cat my', 6);
+// { start: 4, end: 6, text: 'my\\ ',
+//   matches: [{ name: 'my dir/', text: 'my\\ dir/', type: 'directory' },
+//             { name: 'my file.txt', text: 'my\\ file.txt ', type: 'file' }] }</code></pre>
+<ul>
+  <li>Replace <code>line.slice(start, end)</code> with <code>text</code>: a single match whole (with <code>/</code> after a directory, else a space and any closing quote), or what all matches share. When <code>text</code> adds nothing and there are several <code>matches</code>, list their <code>name</code>s.</li>
+  <li>Where a command goes (start of line, after <code>;</code>, <code>|</code>, <code>&amp;&amp;</code>, <code>$(</code>, <code>if</code>, <code>do</code>, <code>NAME=value</code>, …): functions, builtins, utilities, registered commands, keywords and directories. <code>$NAME</code> and <code>${NAME</code> complete variables. Anything else is a path relative to the session's directory, with <code>~</code> and <code>$VAR</code> expanded in its directory part; after <code>cd</code>, <code>pushd</code> and <code>rmdir</code>, directories only; hidden files only when the word starts with <code>.</code>.</li>
+  <li>What was typed stays as typed; the rest is escaped for the quoting in force at the cursor (<code>\ </code> outside quotes, <code>"…"</code>, <code>'…'</code>).</li>
+  <li><code>type</code> is <code>command</code>, <code>function</code>, <code>keyword</code>, <code>directory</code>, <code>file</code> or <code>variable</code>.</li>
+</ul>
 <h3><code>BashJS.registerCommand(name, handler)</code></h3>
 <p>Adds a custom utility. The handler receives a command context and returns an exit code.</p>
 <pre data-lang="js"><code>BashJS.registerCommand('hello', async (ctx) => {
